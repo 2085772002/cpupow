@@ -4,7 +4,7 @@
  * 每个区域各带一套动态 boost 公式与该区域自己的触摸阶段配置。 */
 (function(CP){
     'use strict';
-    var h=CP.h,M=CP.CpuPolicyModel,S=CP.KsuService;
+    var h=CP.h,M=CP.CpuPolicyModel,S=CP.KsuService,Hint=CP.Hint;
     var useState=React.useState,useRef=React.useRef,useEffect=React.useEffect;
 
     /* 说明：每个区域各自的触摸阶段。常规基础必配，长触摸缺失时沿用短触摸（与守护进程一致）。 */
@@ -32,7 +32,7 @@
         function publish(next){var value=M.serialize(next,p.type);last.current=value;setRows(next);p.onChange(value);}
         function change(i,key,value){var next=rows.map(function(r){return Object.assign({},r);});next[i][key]=value;publish(next);}
         return h('div',{className:'cpu-table'},[
-            h('p',{className:'cpu-help'},isTarget?'首行是低需求基础加减成；后续行从指定需求频率标记开始采用对应加减成。':'每行是需求等效频率上边界与目标百分比；最后可选择“覆盖全部需求”。'),
+            h(Hint,{label:'ⓘ 表格怎么填'},isTarget?'首行是低需求基础加减成；后续行从指定需求频率标记开始采用对应加减成。':'每行是需求等效频率上边界与目标百分比；最后可选择“覆盖全部需求”。'),
             rows.map(function(r,i){return h('div',{key:i,className:'cpu-table-row'},[
                 isTarget&&i===0?h('span',null,'最低需求段'):h(FrequencyField,{label:p.label+' 第'+(i+1)+'段边界',value:r.freq,frequencies:p.frequencies,disabled:p.disabled,all:!isTarget,onChange:function(v){change(i,'freq',v);}}),
                 h('label',null,[isTarget?'加减成 %':'目标负载 %',h('input',{type:'number',step:1,'aria-label':p.label+' 第'+(i+1)+'段百分比',value:isTarget?r.boost:r.load,disabled:p.disabled,onChange:function(e){change(i,isTarget?'boost':'load',e.target.value);}})]),
@@ -351,7 +351,7 @@
                 field({key:'scaling_min_freq',label:'最低频率',type:'freq',help:'限制允许的最低频率，不是主动降频或锁频。生成时对齐最接近500MHz的真实频点；高于硬件最低也可能增加待机功耗。实际回落还受负载、PL和系统请求影响。'},'policy_freq',ctx),
                 field({key:'scaling_max_freq',label:'最高频率',type:'freq',help:'限制本核组的最高请求范围。实际还会受到温控和其他性能约束影响。'},'policy_freq',ctx),
                 h('h4',null,'WALT 调频参数'),
-                h('p',{className:'cpu-help'},'点开每一项查看大白话解释、实际读回和设置控件。未配置与 0 的含义不同；不支持的参数不会假装已生效。'),
+                h(Hint,{label:'ⓘ 这些参数怎么读'},'点开每一项查看大白话解释、实际读回和设置控件。未配置与 0 的含义不同；不支持的参数不会假装已生效。'),
                 dev?M.specs.map(function(spec){return field(spec,'policy_walt',ctx);}):h('p',null,'未发现可配置的 CPU 策略。')
             ]);
         }
@@ -383,7 +383,7 @@
                         Number(boost.start)<=Number(boost.end)?'高频率更积极':'高频率更省电')
                 ]),
                 open?h(React.Fragment,null,[
-                    h('p',{className:'cpu-help'},zn.hint+'。守护进程按每个核组当前频率所在区域，取这一区的 boost 公式与策略下发。'),
+                    h(Hint,{label:'ⓘ '+zn.label+'的 boost 怎么算'},zn.hint+'。守护进程按每个核组当前频率所在区域，取这一区的 boost 公式与策略下发。'),
                     h('div',{className:'cpu-zone-boost'},[
                         h('div',{className:'cpu-zone-boost-head'},'动态 boost · 策略 '+policy+(device?'（CPU '+(device.values.related_cpus||'?')+'）':'')),
                         BendEditor({
@@ -400,12 +400,14 @@
                         ]),
                         h(ZoneCurvePreview,{label:zn.label,boost:boost})
                     ]),
+                    /* 说明：v1.0.11：相位说明放在 chips 之前——统一「先说明、后控件」的顺序，
+                     * 且它会随所选相位变化，读起来像一句当前状态描述。 */
+                    h('p',{className:'cpu-help'},(PHASES.filter(function(x){return x.key===phase;})[0]||PHASES[0]).hint),
                     h('div',{className:'cpu-phase-row',role:'tablist','aria-label':zn.label+'触摸阶段'},PHASES.map(function(ph){
                         return h('button',{key:ph.key,type:'button',role:'tab','aria-selected':phase===ph.key,title:ph.hint,
                             className:'cpu-phase-chip'+(phase===ph.key?' is-active':''),disabled:busy,
                             onClick:function(){setPhaseMap(function(prev){return prev[zn.key]===ph.key?prev:Object.assign({},prev,{[zn.key]:ph.key});});}},ph.label);
                     })),
-                    h('p',{className:'cpu-help'},(PHASES.filter(function(x){return x.key===phase;})[0]||PHASES[0]).hint),
                     paramList({mode:mode,zone:zn.key,phase:phase,policy:policy})
                 ]):null
             ]);
@@ -413,7 +415,7 @@
 
         return h('section',{className:'cpu-config'},[
             h('h1',null,'CPU 与 WALT 配置'),
-            h('p',{className:'cpu-help'},'直接编辑后端 cpu_policy.json。浏览和调整草稿不会写硬件；保存后由运行中的守护进程按当前模式热加载。'),
+            h(Hint,{label:'ⓘ 这一页怎么用'},'直接编辑后端 cpu_policy.json。浏览和调整草稿不会写硬件；保存后由运行中的守护进程按当前模式热加载。'),
             h('div',{className:'cpu-actions'},[h('button',{type:'button',disabled:busy,onClick:function(){load(true);}},'重新读取配置'),h('button',{type:'button',disabled:busy,onClick:refreshHardware},'刷新设备频率'),h('button',{type:'button',disabled:busy,onClick:regenerate},'按作者经验重新生成')]),
             error?h('p',{role:'alert',className:'cpu-error'},error):null,
             hardwareError?h('p',{role:'alert',className:'cpu-warn'},hardwareError+'；不会用猜测频率替代。'):null,
@@ -421,12 +423,12 @@
 
                 /* ── 开头：三个能效区域的边界（全局一份，物理分段） ── */
                 h('h2',null,'能效区域'),
-                h('p',{className:'cpu-help'},'把每个核组的频率范围切成三段：线性区（频率与收益近似成正比）、收益递减区（频率继续提升但收益放缓）、饱和区（频率很高、收益趋平）。四个模式各自拥有这三段的配置，边界在这里统一定义。'),
+                h(Hint,{label:'ⓘ 分区是什么意思'},'把每个核组的频率范围切成三段：线性区（频率与收益近似成正比）、收益递减区（频率继续提升但收益放缓）、饱和区（频率很高、收益趋平）。四个模式各自拥有这三段的配置，边界在这里统一定义。'),
                 /* 说明：v2.5.10：采样间隔是公用设置（区域判定 / 动态限最大频 / boost / 频率展示共用），
                  * 从「写入动态 boost」里提出来单独成项，不再受 boost 开关影响。 */
                 h('div',{className:'cpu-setting'},[
                     h('label',null,['采样间隔（毫秒）',h('input',{type:'number',min:10,max:10000,step:1,'aria-label':'采样间隔',value:(bounds&&bounds.sample_ms)||10,disabled:busy,onChange:function(e){updateBounds({sample_ms:e.target.value===''?10:Number(e.target.value)});}})]),
-                    h('p',{className:'cpu-help'},'公用间隔：区域判定、动态限最大频、动态 boost 写入和状态页的频率显示都用它。主循环本身约 80ms 一轮，所以小于 80ms 在常态下等同于「每轮都采样」，只在连续触摸把循环打快时才真正限频；调大可以省 CPU，代价是跟得慢。')
+                    h(Hint,{label:'ⓘ 采样间隔怎么选'},'公用间隔：区域判定、动态限最大频、动态 boost 写入和状态页的频率显示都用它。主循环本身约 80ms 一轮，所以小于 80ms 在常态下等同于「每轮都采样」，只在连续触摸把循环打快时才真正限频；调大可以省 CPU，代价是跟得慢。')
                 ]),
                 h('div',{className:'cpu-setting'},[
                     h('label',null,['写入动态 boost',h('select',{'aria-label':'写入动态 boost',disabled:busy,value:bounds&&bounds.enabled?'1':'0',onChange:function(e){updateBounds({enabled:e.target.value==='1'});}},[h('option',{value:'0'},'关闭（只按区域下发策略，不写 boost）'),h('option',{value:'1'},'开启（按区域公式实时写 boost）')])]),
@@ -451,7 +453,7 @@
                  * v2.5.11：这里只放总开关，两个「顶住时长」按模式配置（见各模式的卡片）。 */
                 h('div',{className:'cpu-maxfreq'},[
                     h('h4',null,'动态限最大频'),
-                    h('p',{className:'cpu-help'},'用上面两条分界线当档位上限：默认把每个核组压在「线性区上界」，持续顶住这个上限够久才解锁到「递减区上界」，再够久才放开到最高频率。开启后「最高频率」不再写入——固定限频让位给这套动态限频。'),
+                    h(Hint,{label:'ⓘ 动态限最大频怎么算'},'用上面两条分界线当档位上限：默认把每个核组压在「线性区上界」，持续顶住这个上限够久才解锁到「递减区上界」，再够久才放开到最高频率。开启后「最高频率」不再写入——固定限频让位给这套动态限频。'),
                     h('label',null,['启用动态限最大频',h('select',{'aria-label':'启用动态限最大频',disabled:busy,value:maxfreqOn?'1':'0',onChange:function(e){updateMaxfreqEnabled(e.target.value==='1');}},[h('option',{value:'1'},'开启（动态上限）'),h('option',{value:'0'},'关闭（按「最高频率」固定限）')])]),
                     h('p',{className:'cpu-help'},maxfreqOn?'两个「顶住时长」在下面各模式里单独设置——省电档该钝、极速档该快。':'关闭后按各模式的「最高频率」固定限，和 2.5.7 及以前一致。')
                 ]),
@@ -471,11 +473,12 @@
                     return h('div',{className:'cpu-touch-block'},[
                         h('h3',null,M.MODE_LABELS[mode]+'模式 · 触摸时序'),
                         touch?h(React.Fragment,null,[
+                            /* 说明：v1.0.11：说明统一放在控件之前（先讲清楚再调），并带主题标签。 */
+                            h(Hint,{label:'ⓘ 触摸时序怎么起作用'},'连续按住超过阈值进入长触摸；松手后按过渡时间保持，再回到常规基础。计时只在本模式生效，保存后下发。'),
                             h('div',{className:'cpu-touch-fields'},[
                                 h('label',null,['长触摸阈值（毫秒）',h('input',{type:'number',min:100,max:5000,step:1,'aria-label':'长触摸阈值',value:touch.long_press_ms,disabled:busy,onChange:function(e){updateTouch('long_press_ms',e.target.value);}})]),
                                 h('label',null,['松手过渡（毫秒）',h('input',{type:'number',min:0,max:2000,step:1,'aria-label':'松手过渡时间',value:touch.release_delay_ms,disabled:busy,onChange:function(e){updateTouch('release_delay_ms',e.target.value);}})])
-                            ]),
-                            h('p',{className:'cpu-help'},'连续按住超过阈值进入长触摸；松手后按过渡时间保持，再回到常规基础。计时只在本模式生效，保存后下发。')
+                            ])
                         ]):h('p',{className:'cpu-warn'},'本模式缺少触摸时序，请按作者经验重新生成。')
                     ]);
                 })(),
@@ -483,11 +486,11 @@
                 /* 说明：v2.5.11：动态限最大频的两个「顶住时长」按模式配置。 */
                 maxfreqOn?h('div',{className:'cpu-touch-block'},[
                     h('h3',null,M.MODE_LABELS[mode]+'模式 · 动态限最大频'),
+                    h(Hint,{label:'ⓘ 这两个时长怎么影响手感'},'线性区没有上一档，所以只有这两个时长。时长短更容易冲上高频，时长长更省电；短于这个时间的毛刺不会解锁。回落到上一档上限的 90% 以下并持续半秒才会降回来。'),
                     h('div',{className:'cpu-touch-fields'},[
                         h('label',null,['顶住多久解锁到递减区上界（毫秒）',h('input',{type:'number',min:20,max:5000,step:10,'aria-label':'解锁到递减区上界的时长',value:modeMaxfreq.decay_hold_ms,disabled:busy,onChange:function(e){updateModeMaxfreq({decay_hold_ms:e.target.value===''?M.MAXFREQ_DEFAULT.decay_hold_ms:Number(e.target.value)});}})]),
                         h('label',null,['顶住多久解锁到最高频率（毫秒）',h('input',{type:'number',min:20,max:5000,step:10,'aria-label':'解锁到最高频率的时长',value:modeMaxfreq.saturate_hold_ms,disabled:busy,onChange:function(e){updateModeMaxfreq({saturate_hold_ms:e.target.value===''?M.MAXFREQ_DEFAULT.saturate_hold_ms:Number(e.target.value)});}})])
-                    ]),
-                    h('p',{className:'cpu-help'},'线性区没有上一档，所以只有这两个时长。时长短更容易冲上高频，时长长更省电；短于这个时间的毛刺不会解锁。回落到上一档上限的 90% 以下并持续半秒才会降回来。')
+                    ])
                 ]):null,
 
                 /* 说明：所选核组在该模式下的三区合并曲线，先看全貌再逐区调。 */
@@ -509,7 +512,7 @@
                 h('details',{className:'cpu-setting',onToggle:function(e){setGeneralOpen(e.currentTarget.open);}},[
                     h('summary',null,'通用基础（所有模式共用基线）'),
                     generalOpen?h(React.Fragment,null,[
-                        h('p',{className:'cpu-help'},'通用基础先应用，再由各模式各区域覆盖。清空只移除此项，不代表内核恢复出厂值。'),
+                        h(Hint,{label:'ⓘ 通用基础的作用'},'通用基础先应用，再由各模式各区域覆盖。清空只移除此项，不代表内核恢复出厂值。'),
                         paramList({mode:'defaults',zone:'linear',phase:'*',policy:policy})
                     ]):null
                 ]),

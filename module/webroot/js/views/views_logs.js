@@ -29,12 +29,35 @@
     boot: 'boot', cfg: 'cfg', tch: 'tch', prb: 'prb', zone: 'zone',
     wrt: 'wrt', bat: 'bat', perf: 'perf', diag: 'diag', core: 'core'
   };
+  /* 说明：v1.0.6 分类按「模块 + 事件内容」判，不再按日志级别判。
+   * 之前的 kind 直接取级别（I→other / D·T→raw），于是结构化日志里
+   * 「前台 / 触摸 / 写入」三个分类永远是空的——只有「全部」有内容。
+   * 现在：模块决定大类（boot+touch+wrt），级别只兜底（E/F → 错误，W → 警告）。
+   */
+  function classify(level, mod, body) {
+    if (level === 'F' || level === 'E') return 'error';
+    if (/wr_fail|写入失败/.test(body)) return 'error';
+    if (mod === 'tch') {
+      if (/phase=1|\bdown\b/.test(body)) return 'touch_on';
+      if (/phase=2|\bup\b/.test(body)) return 'touch_off';
+      return 'touch';
+    }
+    if (mod === 'boot' && /\bfocus\b/.test(body)) return 'focus';
+    if (mod === 'wrt') return 'write';
+    if (/\bwrit=\d|\bmatch=\d/.test(body)) return 'write';
+    if (mod === 'zone' && /^(switch|reapply)\b/.test(body)) return 'write';
+    if (level === 'W') return 'warn';
+    if (level === 'D' || level === 'T') return 'raw';
+    return 'other';
+  }
+
   function parseLine(l) {
     var m = /^\[(\d{2}:\d{2}:\d{2})(?:\.\d{3})?\]\[([FIEWDT])\]\[([a-z]{2,4})\s*\]\s*(.*)$/.exec(l);
     if (m) {
       var lv = LEVEL_META[m[2]] || LEVEL_META.I;
       var mod = MOD_META[m[3]] || m[3];
-      return { time: m[1], level: m[2], levelLabel: lv.label, mod: mod, body: m[4], kind: lv.kind };
+      return { time: m[1], level: m[2], levelLabel: lv.label, mod: mod, body: m[4],
+               kind: classify(m[2], mod, m[4]) };
     }
     /* 旧格式回退 */
     var o = /^\[(\d{2}:\d{2}:\d{2})\]\s*(.*)$/.exec(l);
@@ -53,6 +76,7 @@
   var KIND_META = {
     error:    { label: '错误', cls: 'bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300' },
     focus:    { label: '前台', cls: 'bg-sky-100 text-sky-600 dark:bg-sky-900/40 dark:text-sky-300' },
+    touch:    { label: '触摸', cls: 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300' },
     touch_on: { label: '按下', cls: 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300' },
     touch_off:{ label: '抬起', cls: 'bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-400' },
     write:    { label: '写入', cls: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-300' },
@@ -60,6 +84,19 @@
     raw:      { label: '原始', cls: 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500' },
     other:    { label: '事件', cls: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' }
   };
+
+  /* 说明：v1.0.6：行首标签显示「事件类型」而不是级别。
+   * 之前标签取 levelLabel（常规/调试/警告/错误），可分类是按 kind 分的，
+   * 于是整页标签都是「常规 / 调试」，前台、触摸、写入三类在页面上根本看不出来。
+   * 现在有明确事件类型就显示类型（前台 / 触摸 / 按下 / 抬起 / 写入 / 错误 / 警告），
+   * 没有（raw / other）才回退到级别文字。
+   */
+  var KIND_LABELED = { error: 1, warn: 1, focus: 1, touch: 1, touch_on: 1, touch_off: 1, write: 1 };
+  function rowLabel(r) {
+    var meta = KIND_META[r.kind] || KIND_META.other;
+    if (KIND_LABELED[r.kind]) return meta.label;
+    return r.levelLabel || meta.label;
+  }
 
   var FILTERS = [
     { id: 'all', label: '全部' },
@@ -156,7 +193,7 @@ const LogViewer = () => {
                     var rows = logs.map(parseLine);
                     if (kind !== 'all') {
                         rows = rows.filter(function (r) {
-                            if (kind === 'touch') return r.kind === 'touch_on' || r.kind === 'touch_off';
+                            if (kind === 'touch') return r.kind === 'touch' || r.kind === 'touch_on' || r.kind === 'touch_off';
                             return r.kind === kind;
                         });
                     }
@@ -278,7 +315,7 @@ const LogViewer = () => {
                                     /* 说明：时间戳独立列：扫视时对齐，快速定位时段 */
                                     h('span', { className: 'shrink-0 font-mono text-[10px] text-slate-400 dark:text-slate-500 leading-5 w-[52px] tabular-nums' }, r.time || '--:--:--'),
                                     /* 说明：事件类型标签 */
-                                    h('span', { className: 'shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded leading-4 ' + meta.cls }, r.levelLabel || meta.label),
+                                    h('span', { className: 'shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded leading-4 ' + meta.cls }, rowLabel(r)),
                                     /* 说明：模块列。后端结构化日志自带模块标签，按模块扫读比按正文找关键词快得多。 */
                                     r.mod ? h('span', { className: 'shrink-0 font-mono text-[9px] text-slate-400 dark:text-slate-500 leading-5 w-[26px]' }, r.mod) : null,
                                     /* 说明：正文：错误行加粗红，原始焦点行弱化 */

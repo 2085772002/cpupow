@@ -240,6 +240,10 @@ const AppManager = () => {
                 const status = h('div', { role: saving ? 'status' : undefined, 'aria-live': 'polite', className: 'text-xs text-slate-400 mb-3' },
                     saving ? '正在保存偏好…' : saveError ? '未能应用配置，原配置已保留，请重新选择重试' : '前台应用按所选模式调节CPU；未单独设置的应用跟随默认');
 
+                /* 说明：v1.0.9：外部接管的说明收进折叠提示，避免一直占着版面。 */
+                const priorityNote = h(CP.Hint, { className: 'mb-3', label: 'ⓘ 与第三方接管的关系' },
+                    '外部接管会直接写进这一页——它给当前应用什么模式，这里就变成什么模式（同模式不重复写）；传「自动」则清掉该应用的单独设置。');
+
                 return h('div', { className: 'flex flex-col min-h-0 h-[calc(100vh-150px)]' }, [
                     /* 说明：默认模式入口：未单独配置的应用按此模式调度 */
                     h('div', { className: 'flex items-center justify-between mb-3 px-1' }, [
@@ -252,6 +256,7 @@ const AppManager = () => {
                             h('span', { className: 'text-slate-400 text-xs' }, '更改 ›')
                         ])
                     ]),
+                    priorityNote,
                     h('div', { className: 'flex gap-3 mb-4' }, [
                         h('div', { className: 'flex-1 relative' }, [
                             h(Icon, { name: 'search', className: 'absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400' }),

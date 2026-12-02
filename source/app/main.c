@@ -37,8 +37,47 @@
 #include "../output/status.h"
 #include "../output/metrics.h"
 
+/* 说明：v1.0.8：外部接管的语义改成「把模式写给当前前台应用」。
+ * 流程：读到指令 → 落到该应用的规则里（同模式/等于默认时不写盘）→ 删掉指令文件 → 应用模式。
+ * 这样第三方每切一次前台调一次 powercfg.sh，等价于在应用页里给当前应用改一次模式，
+ * 而不会像 v1.0.7 之前那样让全局接管把应用页整体冻住。
+ * pkg 未知时无法归档，退化为临时模式（指令文件保留，等下一次知道前台是谁再归档）。
+ * 返回：1=已归档并消费；0=保留指令（前台未知）；-1=异常。
+ */
+static int consume_manual_instruction(char *pkg, size_t len, RunMode *out_mode)
+{
+    (void)len;   /* 说明：pkg 由调用方给足缓冲，这里只需读，不再回写。 */
+    RunMode m = parse_manual_mode_file();
+    if (m == MODE_COUNT) {                 /* 文件缺失/内容非法：清掉监听，回到自动 */
+        return -1;
+    }
+    if (pkg && pkg[0] && strcmp(pkg, "unknown") != 0) {
+        int rc = pkg_rules_set_override(pkg, m == MODE_AUTO ? MODE_AUTO : (int)m);
+        if (rc > 0 || rc == 0) {
+            /* 说明：归档完成（或本来就不需要改），指令已兑现 → 删掉文件。
+             * 删除会触发 IN_DELETE，主循环据此把 override 关掉并回到规则解析。 */
+            unlink(MANUAL_MODE_FILE);
+            *out_mode = (m == MODE_AUTO) ? pkg_rules_resolve(pkg) : m;
+            LOGI(MOD_BOOT, "外部接管 pkg=%s -> %s（规则%s）", pkg,
+                 mode_names[*out_mode],
+                 rc > 0 ? "已写入" : "无需改动");
+            return 1;
+        }
+        if (rc == -2) { *out_mode = (RunMode)m; return 0; }
+        LOGE(MOD_BOOT, "外部接管写规则失败 pkg=%s mode=%d rc=%d", pkg, (int)m, rc);
+        return -1;
+    }
+    /* 说明：前排包名未知：先按指令临时生效，指令文件保留，等知道前台是谁再归档。 */
+    *out_mode = (m == MODE_AUTO) ? pkg_rules_default() : (RunMode)m;
+    LOGI(MOD_BOOT, "外部接管（前台未知）临时应用 %s，待归档", mode_names[*out_mode]);
+    return 0;
+}
+
 /* 说明：主循环独占：manual_mode.txt 的 inotify 监听描述符 */
 static int wd_manual_file = -1;
+/* 说明：v1.0.7：外部接管（manual_mode.txt）的模式值。谁优先由 determine_mode_ex 统一决定：
+ * 应用页明确配过模式的应用听应用页，其余才听这里。 */
+static RunMode g_manual_mode = MODE_BALANCE;
 
 /* 说明：耗电采样线程句柄（实现在 collect/battery/sampler.c） */
 static pthread_t battery_thread_id;
@@ -214,8 +253,19 @@ int main(int argc, char **argv)
     char pkg[256] = {0};
     ApplyStats stats;
 
-    RunMode detected=determine_mode(pkg, sizeof(pkg));
-    if(!atomic_load(&g_manual_override))g_current_mode=detected;
+    /* 说明：v1.0.7：启动也按统一优先级判定（应用规则 > 外部接管 > 默认）。 */
+    {
+        const char *src = NULL;
+        RunMode nm = g_current_mode;
+        if (atomic_load(&g_manual_override)) {
+            /* 说明：v1.0.8：启动时若还留着指令（上次没归档成功），先归档再决定模式。 */
+            consume_manual_instruction(pkg, sizeof(pkg), &nm);
+            g_current_mode = nm;
+        } else {
+            g_current_mode = determine_mode_ex(pkg, sizeof(pkg), 0, MODE_BALANCE, &src);
+        }
+        LOGI(MOD_BOOT, "mode src=%s pkg=%s mode=%s", src ? src : "manual", pkg, mode_names[g_current_mode]);
+    }
     pthread_mutex_lock(&g_pkg_mtx);
     safe_strncpy(g_current_pkg, pkg, sizeof(g_current_pkg));
     pthread_mutex_unlock(&g_pkg_mtx);
@@ -464,11 +514,21 @@ int main(int argc, char **argv)
 
                         /* 说明：1. 手动模式文件内容修改监听 */
                         if (ie->wd == wd_manual_file) {
-                            RunMode m = parse_manual_mode_file();
-                            if (m != MODE_COUNT) {
-                                g_current_mode = m; /* 说明：无论模式是否变化，都更新状态并执行应用 */
-                                config_apply_phase_for(g_current_mode, POLICY_IDLE, &stats);
-                                LOG_INFO("手动模式配置应用 -> %s", mode_names[g_current_mode]);
+                            /* 说明：v1.0.8：内容变化 = 一条新指令，归档到当前前台应用后即消费。 */
+                            char pk[256] = {0};
+                            safe_strncpy(pk, g_current_pkg, sizeof(pk));
+                            RunMode nm = g_current_mode;
+                            if (consume_manual_instruction(pk, sizeof(pk), &nm) >= 0) {
+                                if (pk[0]) {
+                                    pthread_mutex_lock(&g_pkg_mtx);
+                                    safe_strncpy(g_current_pkg, pk, sizeof(g_current_pkg));
+                                    pthread_mutex_unlock(&g_pkg_mtx);
+                                }
+                                if (nm != g_current_mode) {
+                                    g_current_mode = nm;
+                                    config_apply_phase_for(g_current_mode, POLICY_IDLE, &stats);
+                                    metric_inc(CNT_MODE_SWITCH, 1);
+                                }
                             }
                             touch_reset = 1;
                         }
@@ -480,12 +540,24 @@ int main(int argc, char **argv)
                                                                        IN_CLOSE_WRITE);
                                     if (wd_manual_file >= 0) {
                                         atomic_store(&g_manual_override, 1);
-                                        RunMode m = parse_manual_mode_file();
-                                        if (m != MODE_COUNT) {
-                                            g_current_mode = m;
-                                            config_apply_phase_for(g_current_mode, POLICY_IDLE, &stats);
-                                            LOG_INFO("检测到手动模式文件 -> %s", mode_names[g_current_mode]);
+                                        /* 说明：v1.0.8：新指令 → 归档到当前前台应用的规则里，
+                                         * 归档成功就把指令文件删掉，回到「按应用规则」的常态。 */
+                                        char pk[256] = {0};
+                                        safe_strncpy(pk, g_current_pkg, sizeof(pk));
+                                        RunMode nm = g_current_mode;
+                                        if (consume_manual_instruction(pk, sizeof(pk), &nm) >= 0) {
+                                            if (pk[0]) {
+                                                pthread_mutex_lock(&g_pkg_mtx);
+                                                safe_strncpy(g_current_pkg, pk, sizeof(g_current_pkg));
+                                                pthread_mutex_unlock(&g_pkg_mtx);
+                                            }
+                                            if (nm != g_current_mode) {
+                                                g_current_mode = nm;
+                                                config_apply_phase_for(g_current_mode, POLICY_IDLE, &stats);
+                                                metric_inc(CNT_MODE_SWITCH, 1);
+                                            }
                                         }
+                                        atomic_store(&g_manual_override, 0);
                                     }
                                     touch_reset = 1;
                                 } else if (ie->mask & (IN_DELETE | IN_MOVED_FROM)) {
@@ -494,7 +566,7 @@ int main(int argc, char **argv)
                                         wd_manual_file = -1;
                                     }
                                     atomic_store(&g_manual_override, 0);
-                                    LOG_INFO("手动模式文件已移除，恢复自动包名模式");
+                                    LOGD(MOD_CORE, "指令已消费，回到按应用规则");
                                     trigger_recheck = 1;
                                 }
                             }
@@ -533,10 +605,24 @@ int main(int argc, char **argv)
         }
 
         char probe_pkg[256] = {0};
+        const char *mode_src = NULL;
         RunMode probe_mode = MODE_POWERSAVE;
         if (probe_take_result(probe_pkg, sizeof(probe_pkg), &probe_mode)) {
 
-            RunMode new_mode = atomic_load(&g_manual_override) ? g_current_mode : probe_mode;
+            /* 说明：v1.0.7：不再「有外部接管就冻结模式」。
+             * 每次前台切换都按统一优先级重算：应用页配过模式的应用照常切换，
+             * 没配过的跟随外部接管。这样第三方和应用页不会互相废掉。 */
+            RunMode new_mode;
+            {
+                const char *src = NULL;
+                int manual_on = atomic_load(&g_manual_override) ? 1 : 0;
+                if (manual_on) {
+                    RunMode m = parse_manual_mode_file();
+                    if (m < MODE_COUNT) g_manual_mode = m;
+                }
+                new_mode = determine_mode_ex(probe_pkg, sizeof(probe_pkg), manual_on, g_manual_mode, &src);
+                mode_src = src;
+            }
             if (new_mode != g_current_mode ||
                 strcmp(probe_pkg, g_current_pkg) != 0) {
                 pthread_mutex_lock(&g_pkg_mtx);
@@ -554,8 +640,9 @@ int main(int argc, char **argv)
                 /* 说明：v2.5.7：前台切换每次都记一条 I 级日志太吵（切一次应用一条）。
                  * 模式真的变了才升到 I 级——那才是需要留档的事件。 */
                 if (__prev != g_current_mode)
-                    LOGI(MOD_BOOT, "focus pkg=%s mode=%s from=%s writ=%d match=%d diff=%d ms=%lld",
+                    LOGI(MOD_BOOT, "focus pkg=%s mode=%s from=%s src=%s writ=%d match=%d diff=%d ms=%lld",
                          g_current_pkg, mode_names[g_current_mode], mode_names[__prev],
+                         mode_src ? mode_src : "default",
                          stats.sysfs_ok, stats.readback_ok, stats.readback_mismatch,
                          (metrics_now_us() - __sw_t0) / 1000);
                 else

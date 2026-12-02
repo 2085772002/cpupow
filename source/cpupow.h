@@ -100,7 +100,10 @@ typedef enum {
     MODE_BALANCE,
     MODE_PERFORMANCE,
     MODE_FAST,
-    MODE_COUNT
+    MODE_COUNT,
+    /* 说明：v1.0.8：manual_mode.txt 里写 auto/自动 = 取消当前应用的单独规则。
+     * 只作为解析结果的哨兵值，不会进入 g_current_mode。 */
+    MODE_AUTO = MODE_COUNT + 1
 } RunMode;
 
 static const char *mode_names[MODE_COUNT] = {

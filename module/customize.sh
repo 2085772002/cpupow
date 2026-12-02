@@ -117,6 +117,52 @@ else
         ui_print '- 已按本机频点重新生成配置；旧文件保留为 cpu_policy.v2.json'
     fi
 fi
+# 说明：v1.0.1：第三方对接文件每次安装都重新生成，避免版本号与 entry 漂移。
+# 第三方应用的做法是：读 powercfg.json → 取 entry → 每次前台切换把它当「入参模式」执行一次。
+# 所以这里维护两份：
+#   ① 模块内 etc/powercfg.json（本模块自己的描述，entry 指向模块内的 bin/powercfg.sh）
+#   ② /data/powercfg.json + /data/powercfg.sh（旧版本留下的兼容位置，第三方多半还读这里）
+# 生成的 powercfg.json 里带 accepts 列表，第三方可以直接按它校验能传哪些值。
+write_powercfg() {
+    out=$1
+    entry=$2
+    name=$(sed -n 's/^name=//p' "$MODPATH/module.prop" | head -1)
+    ver=$(sed -n 's/^version=//p' "$MODPATH/module.prop" | head -1)
+    code=$(sed -n 's/^versionCode=//p' "$MODPATH/module.prop" | head -1)
+    author=$(sed -n 's/^author=//p' "$MODPATH/module.prop" | head -1)
+    cat > "$out" <<POWERCFG
+{
+    "name": "$name",
+    "author": "$author",
+    "version": "$ver",
+    "versionCode": $code,
+    "module": "cpupow",
+    "state": "",
+    "entry": "$entry",
+    "projectUrl": "https://github.com/2085772002/cpupow",
+    "features": { "strict": true, "pedestal": true },
+    "accepts": ["powersave", "省电", "balance", "均衡", "performance", "性能", "fast", "极速", "auto", "自动"],
+    "note": "每次前台切换调用 entry，模式名作为第一个参数；auto 表示交还本模块自动判定"
+}
+POWERCFG
+}
+
+write_powercfg "$MODPATH/etc/powercfg.json" "$MODPATH/bin/powercfg.sh" || ui_print '! 模块内 powercfg.json 生成失败'
+chmod 644 "$MODPATH/etc/powercfg.json" 2>/dev/null
+
+# 说明：/data 下这两个是给第三方应用的兼容位。模块目录换了路径也只需要改这一层转发。
+if [ -d /data ]; then
+    cat > /data/powercfg.sh <<'SHIM'
+#!/system/bin/sh
+# 说明：cpupow 兼容入口——只做转发，真正逻辑在模块目录里，升级后自动跟随。
+exec /data/adb/modules/cpupow/bin/powercfg.sh "$@"
+SHIM
+    chmod 755 /data/powercfg.sh 2>/dev/null
+    write_powercfg /data/powercfg.json /data/powercfg.sh || ui_print '! /data/powercfg.json 生成失败'
+    chmod 644 /data/powercfg.json 2>/dev/null
+    ui_print '- 第三方对接文件已更新：/data/powercfg.json、/data/powercfg.sh'
+fi
+
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 for f in cpupow service.sh uninstall.sh install.sh customize.sh; do
     set_perm "$MODPATH/$f" 0 0 0755

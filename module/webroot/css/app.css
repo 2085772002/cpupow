@@ -2032,3 +2032,19 @@ html.dark { color-scheme: dark; }
     background-color: rgb(30 41 59 / var(--tw-bg-opacity, 1));
   }
 }
+
+/* 说明：v1.0.13：充电曲线点击后出现的描边框。
+ * 根因是浏览器给可聚焦元素画默认焦点框（WebView 里 pointer 交互也会触发），
+ * 只删 Tailwind 的 focus-visible:outline 类不够。这里再做一层兜底：
+ * 图表本身及其子元素一律不画 outline，也不显示点击高亮。
+ */
+[data-charge-chart],
+[data-charge-chart] * {
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+[data-charge-chart]:focus,
+[data-charge-chart]:focus-visible,
+[data-charge-chart]:active {
+  outline: none !important;
+}

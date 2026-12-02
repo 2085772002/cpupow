@@ -179,6 +179,21 @@
         ]);
     };
 
+    /* 说明：v1.0.10 可折叠提示——样式与耗电页「ⓘ 各指标口径说明」完全一致：
+     * 原生 <details>/<summary>，同样 10px、同样颜色、同样的缩进与行高。
+     * 之前用的是自定义按钮，字号/颜色/箭头都对不上，页与页之间风格不统一。
+     * 用 details 还省掉了自己维护的展开状态与 aria，键盘与无障碍行为也随原生。
+     */
+    function Hint(props) {
+        var cls = 'text-[10px] text-slate-400 leading-relaxed';
+        if (props.className) cls += ' ' + props.className;
+        return h('details', { className: cls }, [
+            h('summary', { className: 'cursor-pointer select-none' }, props.label || 'ⓘ 说明'),
+            h('div', { className: 'mt-1 space-y-1' }, props.children)
+        ]);
+    }
+
+    CP.Hint = Hint;
     CP.Icon = Icon;
     CP.AppIcon = AppIcon;
     CP.MODES = MODES;

@@ -472,6 +472,53 @@
  * refs={all,on}：整机平均与亮屏平均（亮屏 = 静止 + 触摸，按时长加权）。
  * 用户需求：「分段功率走势图都要有；有整机的平均功耗，再加一个亮屏功耗」。
  */
+    /* 说明：v1.0.1 图例统一件。
+     * 原先三个图的图例都是「色块 + 文字」平铺：电量、温度、底纹、均值线混在一行，
+     * 同一条电量线还拆成「放电/充电/已满」三个形态，用户得先猜哪条是线、哪条是背景。
+     * 现在改成两级结构：
+     *   ① 按用途分组（电量 / 温度 / 背景 / 档位 / 均值线），组名用浅色小字放在条目左侧；
+     *   ② 条目画成**真实线样**——颜色、粗细、虚线节奏都和图里一致，不用再靠想象。
+     */
+    function LegendSample(p) {
+        if (p.chip) {
+            return h('span', { className: 'inline-block w-3.5 h-2.5 rounded-sm shrink-0',
+                style: { background: p.color, opacity: p.opacity === undefined ? 1 : p.opacity } });
+        }
+        return h('svg', { width: 18, height: 8, viewBox: '0 0 18 8',
+            className: 'shrink-0', 'aria-hidden': true }, [
+            h('line', { x1: 0, y1: 4, x2: 18, y2: 4, stroke: p.color,
+                strokeWidth: p.width || 1.8, strokeDasharray: p.dash || undefined,
+                strokeLinecap: 'round', opacity: p.opacity === undefined ? 1 : p.opacity })
+        ]);
+    }
+    function LegendItem(p) {
+        var off = p.on === false;
+        var cls = 'flex items-center gap-1 whitespace-nowrap ' +
+            (p.onClick ? 'cursor-pointer select-none active:opacity-60 ' : '') +
+            (off ? 'text-slate-300 dark:text-slate-600 line-through' : '');
+        var sample = h(LegendSample, { key: 's', color: p.color, chip: p.chip, dash: p.dash,
+            width: p.width, opacity: off ? (p.offOpacity === undefined ? 0.3 : p.offOpacity) : p.opacity });
+        var body = [sample, h('span', { key: 't' }, p.label)];
+        return p.onClick
+            ? h('button', { type: 'button', className: cls, 'aria-pressed': off ? 'false' : 'true',
+                onClick: p.onClick }, body)
+            : h('span', { className: cls }, body);
+    }
+    function LegendGroup(p) {
+        return h('span', { className: 'flex items-center gap-1.5' }, [
+            h('span', { key: 'g', className: 'text-[9px] font-bold text-slate-400/70 shrink-0' }, p.title),
+            h('span', { key: 'i', className: 'flex items-center gap-2.5' }, p.children)
+        ]);
+    }
+    /* 说明：开关类小胶囊（如「平滑」），和图例同一行但视觉上明确是开关而不是线样。 */
+    function LegendPill(p) {
+        var on = p.on !== false;
+        return h('button', { type: 'button', className: 'px-1 rounded text-[9px] font-bold border ' +
+                (on ? '' : 'text-slate-400 line-through'), 'aria-pressed': on ? 'true' : 'false',
+            style: { borderColor: on ? p.color : '#cbd5e1', color: on ? p.color : '#94a3b8',
+                opacity: on ? 1 : 0.55 }, onClick: p.onClick }, p.label);
+    }
+
     var PWR_KIND_COLOR = { touch: '#6366f1', idle: '#0ea5e9', off: '#a855f7' };
     var PwrChart = function (series, refs) {
         if (!series || series.length < 2) return null;
@@ -604,7 +651,7 @@
         if (st >= 0) segs.push([st, hist.length - 1]);
         segs.forEach(function (rng) {
             var a = rng[0], b = rng[1], k;
-            var pts = [], nChg = 0, chgMs = 0, wallMs = 0;
+            var pts = [], nChg = 0, chgMs = 0, wallMs = 0, chgMsOn = 0, chgMsOff = 0;
             var pwSum = 0, pwMs = 0, pwPeak = 0, eWh = 0;
             var btLo = 0, btHi = 0, capLo = -1, capHi = -1;
             for (k = a; k <= b; k++) {
@@ -627,6 +674,11 @@
                 if (kind === 'chg') {
                     nChg++;
                     chgMs += w;
+                    /* 说明：v1.0.12：充电时长按屏幕状态拆分（亮屏充 / 息屏充），
+                     * 供统计卡与曲线底纹使用；屏幕状态未知(-1)时不计入任一侧。 */
+                    var kscr = (p.length > 3 ? p[3] : -1);
+                    if (kscr === 1) chgMsOn += w;
+                    else if (kscr === 0) chgMsOff += w;
                     if (mw > 0) {
                         pwSum += mw * w; pwMs += w;
                         if (mw > pwPeak) pwPeak = mw;
@@ -636,13 +688,14 @@
                         eWh += mw * w / 3.6e9;
                     }
                 }
-                if (mw > 0) pts.push({ t: p[0], cap: cap, mw: mw, kind: kind, histIndex: k });
+                if (mw > 0) pts.push({ t: p[0], cap: cap, mw: mw, kind: kind, histIndex: k,
+                                       scr: (p.length > 3 ? p[3] : -1) });
             }
             if (!nChg) return;                 /* 说明：只插着电没充入：不是充电会话 */
             out.list.push({
                 s: a, e: b,
                 t0: hist[a][0], t1: hist[b][0],
-                wallMs: wallMs, chgMs: chgMs,
+                wallMs: wallMs, chgMs: chgMs, chgMsOn: chgMsOn, chgMsOff: chgMsOff,
                 capLo: capLo, capHi: capHi,
                 capGain: (capLo >= 0 && capHi >= 0) ? Math.max(capHi - capLo, 0) : 0,
                 pwAvg: pwMs > 0 ? pwSum / pwMs : 0,
@@ -655,6 +708,48 @@
         });
         out.last = out.list.length ? out.list[out.list.length - 1] : null;
         return out;
+    }
+
+    /* 说明：v1.0.1 充电曲线的可视区间。
+     * 一次插电可能横跨「充到 100% → 已满挂着」，也可能在中途限流停充，
+     * 用户想看的往往是其中一段：到底冲到满、还是到不再充入为止。
+     * 这里只裁「图」的取点范围，统计卡仍按整段会话口径（时长/充入电量不受影响）。 */
+    function chargeWindow(pts, mode) {
+        var list = pts || [];
+        if (mode === 'all' || list.length < 2) return list;
+        var i, j;
+        /* 说明：v1.0.4：只用「功率」定义终点。
+         * 实测（battery/status）：到 100% 之后内核仍报 Charging，电流继续灌进去顶充，
+         * 这段功率是真的充进电池的（充电能量也算在里面）。所以 100% 不是停止点，
+         * 用首次 100% 截断会把顶充那段能量从图里切掉，和统计卡的充电能量对不上。
+         * 现在：起点 = 第一针功率高于阈值的充电采样，终点 = 最后一针这样的采样。
+         */
+        var chgIdx = [];
+        for (i = 0; i < list.length; i++) if (list[i].kind === 'chg') chgIdx.push(i);
+        if (!chgIdx.length) return list;
+        var peak = 0;
+        for (j = 0; j < chgIdx.length; j++) if (list[chgIdx[j]].mw > peak) peak = list[chgIdx[j]].mw;
+        var floor = Math.max(200, peak * 0.08);
+        var strong = [];
+        for (j = 0; j < chgIdx.length; j++) if (list[chgIdx[j]].mw >= floor) strong.push(chgIdx[j]);
+        if (!strong.length) strong = chgIdx;
+        return list.slice(strong[0], strong[strong.length - 1] + 1);
+    }
+
+    /* 说明：v1.0.4：区间的时长与能量，口径与充电统计卡一致（mW × 毫秒 / 3.6e9 = Wh），
+     * 这样图上方显示的「充入 X Wh」和统计卡里的「充电能量」能互相对上。
+     * 单针跨度超过 5 分钟按 5 分钟计，避免守护进程停机造成的空洞被当成一直在充。 */
+    function windowStats(pts) {
+        var wh = 0, ms = 0, n = pts ? pts.length : 0;
+        for (var i = 0; i < n; i++) {
+            var dt = (i < n - 1) ? (pts[i + 1].t - pts[i].t)
+                                 : (n > 1 ? (pts[n - 1].t - pts[n - 2].t) : 0);
+            if (dt < 0) dt = 0;
+            if (dt > 300) dt = 300;
+            ms += dt * 1000;
+            wh += pts[i].mw * dt * 1000 / 3.6e9;
+        }
+        return { wh: wh, ms: ms };
     }
 
     /* 说明：充电曲线保留功率、电量和坐标轴，点值只在选点时悬浮在图内。 */
@@ -678,6 +773,22 @@
                 fontSize: 8, fill: '#94a3b8' }, (v / 1000).toFixed(1)));
         });
         kids.push(h('text', { key: 'u', x: 2, y: padT - 4, fontSize: 8, fill: '#94a3b8' }, 'W'));
+        /* 说明：v1.0.12：与「本次放电」同款息屏底纹——同色 #a855f7、同透明度 0.13。
+         * 连续息屏采样连成一段；单点段至少给 1px，避免看不见。 */
+        (function () {
+            var bands = [], bs = -1;
+            sess.pts.forEach(function (p, i) {
+                if (p.scr === 0) { if (bs < 0) bs = i; }
+                else if (bs >= 0) { bands.push([bs, i - 1]); bs = -1; }
+            });
+            if (bs >= 0) bands.push([bs, sess.pts.length - 1]);
+            bands.forEach(function (bd, i) {
+                var bx0 = x(sess.pts[bd[0]]), bx1 = x(sess.pts[Math.min(bd[1], sess.pts.length - 1)]);
+                if (!(bx1 > bx0)) bx1 = bx0 + 1;
+                kids.push(h('rect', { key: 'off' + i, x: bx0, y: padT, width: bx1 - bx0, height: ph,
+                    fill: '#a855f7', opacity: 0.13, pointerEvents: 'none' }));
+            });
+        })();
         /* 说明：面积：充电功率越靠外越"快"，用低透明度填充让平台段更醒目 */
         var dArea = 'M' + x(sess.pts[0]).toFixed(1) + ' ' + y(0).toFixed(1) + ' ';
         sess.pts.forEach(function (p) { dArea += 'L' + x(p).toFixed(1) + ' ' + y(p.mw).toFixed(1) + ' '; });
@@ -692,6 +803,21 @@
             });
             kids.push(h('text', { key: 'pcu', x: W - padR + 3, y: padT - 4,
                 fontSize: 7, fill: '#16a34a' }, '电量'));
+            /* 说明：v1.0.4：标出「电量首次到 100%」那一针的位置。
+             * 100% 不等于停止充入——内核在顶充阶段仍报 Charging，功率继续进电池；
+             * 这条线让用户一眼看到「充满之后还充了多久」，而不是拿它当终点截断。 */
+            var fullIdx = -1;
+            for (var fi = 0; fi < sess.pts.length; fi++) {
+                if (sess.pts[fi].cap >= 100) { fullIdx = fi; break; }
+            }
+            if (fullIdx > 0) {
+                var fx = x(sess.pts[fullIdx]);
+                kids.push(h('line', { key: 'f100', x1: fx, x2: fx, y1: padT, y2: padT + ph,
+                    stroke: '#16a34a', strokeWidth: 1, strokeDasharray: '2 3', opacity: 0.5 }));
+                kids.push(h('text', { key: 'f100t', x: fx, y: padT + ph - 3, textAnchor: 'middle',
+                    fontSize: 7, fill: '#16a34a', opacity: 0.85 }, '100%'));
+            }
+
             var cd = '';
             capPts.forEach(function (p, j) {
                 cd += (j ? 'L' : 'M') + x(p).toFixed(1) + ' ' + py(p.cap).toFixed(1) + ' ';
@@ -769,10 +895,14 @@
             onSelect(best);
         };
         return h('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none',
-            className: 'w-full cursor-crosshair focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600',
+            className: 'w-full cursor-crosshair',
+            /* 说明：v1.0.13：这里不能再给 tabIndex——浏览器会给可聚焦元素画默认焦点框，
+             * 上一版只删了 class（focus-visible:outline…）仍然保留 tabindex，所以框还在。
+             * 现在整块不可聚焦，并显式 outline:none 兜底；放电曲线本来也是这样。
+             */
             style: { display: 'block', touchAction: 'pan-y', userSelect: 'none',
-                WebkitUserSelect: 'none', WebkitTouchCallout: 'none' },
-            tabIndex: 0, role: 'group', 'aria-label': '充电曲线采样点', 'data-charge-chart': 'time',
+                WebkitUserSelect: 'none', WebkitTouchCallout: 'none', outline: 'none' },
+            role: 'group', 'aria-label': '充电曲线采样点', 'data-charge-chart': 'time',
             onPointerDown: function (e) {
                 if (e.button !== 0 || e.isPrimary === false) return;
                 var svg = e.currentTarget;
@@ -1098,6 +1228,9 @@
         var _eo = useState(false), etaOpen = _eo[0], setEtaOpen = _eo[1];
         var _co = useState(false), chgOpen = _co[0], setChgOpen = _co[1];
         var _cp = useState(null), chgPick = _cp[0], setChgPick = _cp[1];
+        /* 说明：v1.0.1：充电曲线可视区间；v1.0.4：去掉「到满电」——100% 之后还在顶充，
+         * 那不是停止点。现在只有 stop=到功率停止（默认）、all=整段插电。 */
+        var _crm = useState('stop'), chgRange = _crm[0], setChgRange = _crm[1];
         var chgHideTimer = useRef(null);
         /* 说明：v1.35.0：充电统计卡默认只展示「充入电量 / 充电时长」，其余统计与充放对照收起。 */
         var _cso = useState(false), chgStatsOpen = _cso[0], setChgStatsOpen = _cso[1];
@@ -1346,6 +1479,12 @@
             for (var i = 0; i < cyclePts.length; i++) {
                 var p = cyclePts[i];
                 var w = histStepMs(cyclePts, i);
+                /* 说明：v1.0.5：首点补上半步。
+                 * 对半分的模型是「两点之间的跨度对半记给两端」，于是首点只能拿到后一半，
+                 * 前面那半没人认领——40 针 × 60s 的周期会被算成 39 分 30 秒。
+                 * 首点往前没有邻居，但它同样代表了一段真实时长，这里补上。
+                 */
+                if (i === 0) addPart(p, kindOf(p), w / 2);
                 if (i === cyclePts.length - 1) { addPart(p, kindOf(p), w); break; }
                 addPart(p, kindOf(p), w / 2);
                 addPart(cyclePts[i + 1], kindOf(cyclePts[i + 1]), w / 2);
@@ -1366,9 +1505,14 @@
                     var kw = histStepMs(cyclePts, k);
                     if (kmw > 0) { sum += kmw * kw; wms += kw; }
                 }
+                /* 说明：v1.0.5：段时长补上末针自己代表的那一步。
+                 * 原来只取首末时间差（39 分），比三档合计（40 分）少一个采样间隔，
+                 * 同一段息屏在两个卡片里给出两个数。
+                 */
+                var segMs = (cyclePts[b2][0] - cyclePts[a][0]) * 1000 + histStepMs(cyclePts, b2);
                 out.segs.push({
                     t0: cyclePts[a][0], t1: cyclePts[b2][0],
-                    ms: (cyclePts[b2][0] - cyclePts[a][0]) * 1000,
+                    ms: segMs,
                     capDrop: drop, mw: wms > 0 ? sum / wms : 0
                 });
             }
@@ -1686,38 +1830,80 @@
         var chargeChartNode = null;
         if (chgOpen && chgSess.last) {
             var chgLast = chgSess.last;
-            var chgSvg = ChargeChart(chgLast, chgSelected, chgSelected && hist[chgSelected.histIndex],
+            /* 说明：按所选区间裁点；只剩不到 2 点时退回整段，避免空图。 */
+            var chgPts = chargeWindow(chgLast.pts, chgRange);
+            if (chgPts.length < 2) chgPts = chgLast.pts;
+            var chgView = Object.assign({}, chgLast, { pts: chgPts });
+            /* 说明：v1.0.4：区间自身的时长与能量——和统计卡（整段口径）分开展示，避免"图里只有一小段、下面的能量却是整段"的错位。 */
+            /* 说明：v1.0.5：时长与能量统一用「覆盖时长」（每针代表其后一个采样间隔，末针取前一步），
+             * 这样这里的「20 分」和充电统计卡的「充电时长 20 分」是同一个数；
+             * 原来按首末时间差算成 19 分，两处对不上。
+             */
+            var chgWin = windowStats(chgPts);
+            var chgWinMs = chgWin.ms, chgWinWh = chgWin.wh;
+            var chgSvg = ChargeChart(chgView, chgSelected, chgSelected && hist[chgSelected.histIndex],
                 prof.hist_pkgs || [], selectChargePoint, hideChargeLater);
             chargeChartNode = h('div', {
                 key: 'chgchart',
                 'data-charge-card': 'true',
                 className: 'rounded-2xl bg-white dark:bg-[#121212] border border-teal-200/70 dark:border-teal-500/25 p-3 shadow-sm'
             }, [
-                h('div', { className: 'flex items-center justify-between gap-2 mb-2' }, [
+                /* 说明：v1.0.5：标题行只放标题与操作，统计单独占一行。
+                 * 原来「功率 × 时间 · N 点 · 时长 · 充入 X Wh」和两个区间按钮挤在一行，
+                 * 427 宽的手机上被 truncate 截成「功率 × 时间 · 2…」，等于什么都看不到。 */
+                h('div', { className: 'flex items-center justify-between gap-2' }, [
                     h('div', { className: 'flex items-center gap-1.5 min-w-0' }, [
                         h('span', { className: 'p-1 rounded-md shrink-0 bg-teal-50 dark:bg-teal-500/10 text-teal-600 dark:text-teal-400' },
                             h(Icon, { name: 'zap', className: 'w-3 h-3' })),
-                        h('span', { className: 'text-[10px] text-slate-400 font-bold whitespace-nowrap' }, '充电曲线'),
-                        h('span', { className: 'text-[9px] text-slate-400 truncate' },
-                            '功率 × 时间 · ' + chgLast.pts.length + ' 点')
+                        h('span', { className: 'text-[10px] text-slate-400 font-bold whitespace-nowrap' }, '充电曲线')
                     ]),
-                    h('button', {
-                        'data-charge-toggle': 'true',
-                        onClick: function () { setChgOpen(false); },
-                        className: 'shrink-0 text-[9px] font-bold text-teal-600 dark:text-teal-400 px-2 py-1 rounded-md bg-teal-50 dark:bg-teal-500/10 active:opacity-60'
-                    }, '收起 ▲')
+                    h('div', { className: 'flex items-center gap-1 shrink-0' }, [
+                        /* 说明：v1.0.1：三段区间——「到不再充入」看实际充进去的那段曲线，
+                         * 「到满电」看冲到 100% 为止，「整段」连已满挂着的时间一起看。 */
+                        h('div', { className: 'flex rounded-md overflow-hidden border border-slate-200 dark:border-white/10', role: 'tablist', 'aria-label': '充电曲线区间' },
+                            [['stop', '到停止充入'], ['all', '整段插电']].map(function (it) {
+                                var on = chgRange === it[0];
+                                return h('button', {
+                                    key: it[0], type: 'button', role: 'tab', 'aria-selected': on ? 'true' : 'false',
+                                    onClick: function () { setChgRange(it[0]); },
+                                    className: 'px-1.5 py-1 text-[9px] font-bold ' +
+                                        (on ? 'bg-teal-500 text-white' : 'bg-white dark:bg-white/5 text-slate-400')
+                                }, it[1]);
+                            })),
+                        h('button', {
+                            'data-charge-toggle': 'true',
+                            onClick: function () { setChgOpen(false); },
+                            className: 'text-[9px] font-bold text-teal-600 dark:text-teal-400 px-2 py-1 rounded-md bg-teal-50 dark:bg-teal-500/10 active:opacity-60'
+                        }, '收起 ▲')
+                    ])
+                ]),
+                /* 说明：v1.0.5：统计独占一行，允许换行，任何宽度都不会被截断。 */
+                h('div', { key: 'chgstat', className: 'flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1.5 text-[9px] text-slate-400' }, [
+                    h('span', { key: 'a' }, '功率 × 时间'),
+                    h('span', { key: 'b', className: 'text-slate-300 dark:text-slate-600' }, '·'),
+                    h('span', { key: 'c', className: 'tabular-nums' }, chgPts.length + ' 点'),
+                    h('span', { key: 'd', className: 'text-slate-300 dark:text-slate-600' }, '·'),
+                    h('span', { key: 'e', className: 'tabular-nums' }, fmtDur(chgWinMs)),
+                    h('span', { key: 'f', className: 'text-slate-300 dark:text-slate-600' }, '·'),
+                    h('span', { key: 'g', className: 'tabular-nums font-bold text-teal-600 dark:text-teal-400' },
+                        '充入 ' + chgWinWh.toFixed(2) + ' Wh')
                 ]),
                 chgSvg || h('div', { className: 'text-[10px] text-slate-400 py-4 text-center' },
                     '充电采样不足：至少需要 2 个带功率的采样点'),
-                h('div', { className: 'flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1 text-[9px] text-slate-400' }, [
-                    h('span', { key: 'k1', className: 'flex items-center gap-1' }, [
-                        h('span', { key: 'c', className: 'inline-block w-3 h-0.5 rounded', style: { background: '#0d9488' } }), '充电中']),
-                    h('span', { key: 'k2', className: 'flex items-center gap-1' }, [
-                        h('span', { key: 'c', className: 'inline-block w-3 h-0.5 rounded', style: { background: '#94a3b8' } }), '已满 / 插电未充']),
-                    h('span', { key: 'k3', className: 'flex items-center gap-1' }, [
-                        h('span', { key: 'c', className: 'inline-block w-3 h-0.5 rounded', style: { background: '#f59e0b' } }), '平均功率']),
-                    h('span', { key: 'k4', className: 'flex items-center gap-1' }, [
-                        h('span', { key: 'c', className: 'inline-block w-3 h-0.5 rounded', style: { background: '#16a34a' } }), '充电百分比'])
+                /* 说明：v1.0.1：按「功率 / 电量」分组，虚线就是均值，不用再靠文字解释。 */
+                h('div', { key: 'legend', className: 'flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5 text-[9px] font-medium text-slate-500 dark:text-slate-400' }, [
+                    h(LegendGroup, { key: 'g1', title: '功率', children: [
+                        h(LegendItem, { key: 'chg', color: '#0d9488', label: '充电中' }),
+                        h(LegendItem, { key: 'full', color: '#94a3b8', label: '已满/插电' }),
+                        h(LegendItem, { key: 'avg', color: '#f59e0b', dash: '4 3', width: 1, label: '平均' })
+                    ]}),
+                    h(LegendGroup, { key: 'g2', title: '电量·右轴', children: [
+                        h(LegendItem, { key: 'pct', color: '#16a34a', width: 1.4, label: '充电百分比' })
+                    ]}),
+                    /* 说明：v1.0.12：底纹与放电图同款，图例里也标一下，不然用户不知道紫底是什么。 */
+                    h(LegendGroup, { key: 'g3', title: '背景', children: [
+                        h(LegendItem, { key: 'off', chip: true, color: '#a855f7', opacity: 0.13, label: '息屏' })
+                    ]})
                 ])
             ]);
         }
@@ -1787,49 +1973,29 @@
                     /* 说明：第一行：累计掉电（醒目，靠左） */
                     h('div', { key: 'drop', className: 'text-[11px] font-black text-orange-600 dark:text-orange-400 whitespace-nowrap' },
                         '累计掉电 ' + cycDropPct.toFixed(1) + '%'),
-                    /* 说明：第二行：颜色 ↔ 含义 */
-                    h('div', { key: 'legend', className: 'flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[9px] font-medium' }, [
-                        /* 说明：v1.20.0 需求5-2：图例可点击——亮/息屏段与温度线独立开关 */
-                        /* 说明：v1.23.3：图例与画法同步——线色只表示充放，息屏改由底纹表示。
- * 原来「放电/息屏」两个可点项分别控制亮屏段与息屏段，现在只剩息屏底纹可开关。
- */
-                        h('span', { key: 'k0', className: 'flex items-center gap-1.5 text-slate-400' }, [
-                            h('span', { key: 'c', className: 'inline-block w-4 h-0.5 rounded', style: { background: '#22c55e' } }),
-                            '放电']),
-                        h('span', { key: 'k3x', className: 'flex items-center gap-1.5' }, [
-                            h('span', { key: 'c', className: 'inline-block w-4 h-0.5 rounded', style: { background: '#94a3b8', opacity: 0.55 } }),
-                            '充电（弱化）']),
-                        /* 说明：v1.25.0：满电插着充电器的那段单独一档——它不是充电，也不该像放电 */
-                        h('span', { key: 'k3f', className: 'flex items-center gap-1.5' }, [
-                            h('span', { key: 'c', className: 'inline-block w-4 h-0.5 rounded', style: { background: '#cbd5e1', opacity: 0.7 } }),
-                            '已满（插电）']),
-                        h('span', { key: 'k3', className: 'flex items-center gap-1.5 cursor-pointer select-none ' +
-                                (legend.off ? 'text-slate-400' : 'text-slate-300 dark:text-slate-600 line-through'),
-                            onClick: function () { setLegend(Object.assign({}, legend, { off: !legend.off })); } }, [
-                            h('span', { key: 'c', className: 'inline-block w-3.5 h-2.5 rounded-sm', style: { background: '#a855f7', opacity: legend.off ? 0.25 : 0.13 } }),
-                            '息屏（底纹）']),
-                        h('span', { key: 'kb', className: 'flex items-center gap-1.5 cursor-pointer select-none ' +
-                                (legend.bt ? 'text-slate-400' : 'text-slate-300 dark:text-slate-600 line-through'),
-                            onClick: function () { setLegend(Object.assign({}, legend, { bt: !legend.bt })); } }, [
-                            h('span', { key: 'c', className: 'inline-block w-4 h-0.5 rounded', style: { background: '#f59e0b', opacity: legend.bt ? 1 : 0.25 } }),
-                            '电池温']),
-                        h('span', { key: 'kc', className: 'flex items-center gap-1.5 cursor-pointer select-none ' +
-                                (legend.ct ? 'text-slate-400' : 'text-slate-300 dark:text-slate-600 line-through'),
-                            onClick: function () { setLegend(Object.assign({}, legend, { ct: !legend.ct })); } }, [
-                            h('span', { key: 'c', className: 'inline-block w-4 h-0.5 rounded', style: { background: '#ef4444', opacity: legend.ct ? 1 : 0.25 } }),
-                            'CPU温']),
-                        /* 说明：v1.21.1 需求2：CPU 温度曲线平滑开关（默认开；关闭看原始毛刺） */
-                        h('span', { key: 'ks', className: 'flex items-center gap-1.5 cursor-pointer select-none ' +
-                                (legend.smooth !== false ? 'text-slate-400' : 'text-slate-300 dark:text-slate-600 line-through'),
-                            onClick: function () {
-                                setLegend(Object.assign({}, legend, { smooth: legend.smooth === false }));
-                            } }, [
-                            h('span', { key: 'c', className: 'inline-block px-1 rounded text-[9px] font-bold border',
-                                style: {
-                                    borderColor: legend.smooth !== false ? '#ef4444' : '#cbd5e1',
-                                    color: legend.smooth !== false ? '#ef4444' : '#94a3b8',
-                                    opacity: legend.smooth !== false ? 1 : 0.5
-                                } }, '平滑')])
+                    /* 说明：v1.0.1：图例改成「分组 + 线样」。
+                     * 电量是同一根线按状态变色（放电/充电/已满），温度是另一套右轴曲线，
+                     * 底纹表示息屏——三者不再混在一起；温度组标题直接写「右轴」，避免被当成电量的一部分。 */
+                    h('div', { key: 'legend', className: 'flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5 text-[9px] font-medium text-slate-500 dark:text-slate-400' }, [
+                        h(LegendGroup, { key: 'g1', title: '电量', children: [
+                            h(LegendItem, { key: 'dis', color: '#22c55e', label: '放电' }),
+                            h(LegendItem, { key: 'chg', color: '#94a3b8', opacity: 0.55, label: '充电' }),
+                            h(LegendItem, { key: 'full', color: '#cbd5e1', opacity: 0.85, label: '已满（插电）' })
+                        ]}),
+                        h(LegendGroup, { key: 'g2', title: '温度·右轴', children: [
+                            h(LegendItem, { key: 'bt', color: '#f59e0b', width: 1.4, label: '电池',
+                                on: legend.bt, onClick: function () { setLegend(Object.assign({}, legend, { bt: !legend.bt })); } }),
+                            h(LegendItem, { key: 'ct', color: '#ef4444', width: 1.4, label: 'CPU',
+                                on: legend.ct, onClick: function () { setLegend(Object.assign({}, legend, { ct: !legend.ct })); } }),
+                            h(LegendPill, { key: 'sm', color: '#ef4444', label: '平滑',
+                                on: legend.smooth !== false,
+                                onClick: function () { setLegend(Object.assign({}, legend, { smooth: legend.smooth === false })); } })
+                        ]}),
+                        h(LegendGroup, { key: 'g3', title: '背景', children: [
+                            h(LegendItem, { key: 'off', chip: true, color: '#a855f7', opacity: 0.13, offOpacity: 0.25,
+                                label: '息屏', on: !legend.off,
+                                onClick: function () { setLegend(Object.assign({}, legend, { off: !legend.off })); } })
+                        ]})
                     ]),
                     h(NetworkLegend, { key: 'network' }),
                     /* 说明：第三行：操作提示（靠右） */
@@ -1962,20 +2128,18 @@
                     ? powerChart
                     : h('div', { className: 'text-[10px] text-slate-400 py-4 text-center' }, '功率样本采集中…'),
                 h(NetworkLegend, {}),
-                /* 说明：图例：颜色 ↔ 档位一一对应（与三档卡的条色同色系） */
-                h('div', { className: 'flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1 text-[9px] text-slate-400' }, [
-                    h('span', { key: 'k1', className: 'flex items-center gap-1' }, [
-                        h('span', { key: 'c', className: 'inline-block w-3 h-0.5 rounded', style: { background: '#6366f1' } }), '触摸']),
-                    h('span', { key: 'k2', className: 'flex items-center gap-1' }, [
-                        h('span', { key: 'c', className: 'inline-block w-3 h-0.5 rounded', style: { background: '#0ea5e9' } }), '静止']),
-                    h('span', { key: 'k3', className: 'flex items-center gap-1' }, [
-                        h('span', { key: 'c', className: 'inline-block w-3 h-0.5 rounded', style: { background: '#a855f7' } }), '整机息屏']),
-                    h('span', { key: 'k4', className: 'flex items-center gap-1' }, [
-                        h('span', { key: 'c', className: 'inline-block w-3 h-0.5 rounded', style: { background: '#94a3b8', opacity: 0.5 } }), '充电']),
-                    h('span', { key: 'k5', className: 'flex items-center gap-1' }, [
-                        h('span', { key: 'c', className: 'inline-block w-3 h-0.5 rounded', style: { background: '#f59e0b' } }), '整机均值']),
-                    h('span', { key: 'k6', className: 'flex items-center gap-1' }, [
-                        h('span', { key: 'c', className: 'inline-block w-3 h-0.5 rounded', style: { background: '#14b8a6' } }), '整机亮屏均值'])
+                /* 说明：v1.0.1：颜色=档位、虚线=均值，两类分开列；线样与图里一致。 */
+                h('div', { key: 'legend', className: 'flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1 text-[9px] font-medium text-slate-500 dark:text-slate-400' }, [
+                    h(LegendGroup, { key: 'g1', title: '档位', children: [
+                        h(LegendItem, { key: 'touch', color: PWR_KIND_COLOR.touch, label: '触摸' }),
+                        h(LegendItem, { key: 'idle', color: PWR_KIND_COLOR.idle, label: '静止' }),
+                        h(LegendItem, { key: 'off', color: PWR_KIND_COLOR.off, label: '整机息屏' }),
+                        h(LegendItem, { key: 'chg', color: '#94a3b8', opacity: 0.5, label: '充电' })
+                    ]}),
+                    h(LegendGroup, { key: 'g2', title: '虚线·均值', children: [
+                        h(LegendItem, { key: 'avg', color: '#f59e0b', dash: '4 3', width: 1, label: '整机' }),
+                        h(LegendItem, { key: 'avgon', color: '#14b8a6', dash: '2 3', width: 1, label: '整机亮屏' })
+                    ]})
                 ]),
                 /* 说明：v1.26.0：两条均值线的数值从图内移出，单独一行放在颜色图例下面（同 9px 字号）。
  * 图里只留虚线本身——320 宽的图里两个数值标签会压住折线，右对齐后还紧贴 y 轴刻度。
@@ -2123,8 +2287,13 @@
                     { k: 'cap', label: '充入电量', value: (sess.capGain > 0 ? '+' + sess.capGain + '%' : '—'),
                         sub: mAh > 0 ? ('≈ ' + Math.round(mAh) + ' mAh · 按标称容量折算')
                             : '无 charge_full 读数，只给百分比' },
-                    { k: 'dur', label: '充电时长', value: fmtDur(sess.chgMs), sub: sess.wallMs > sess.chgMs + 60000
-                        ? ('插电共 ' + fmtDur(sess.wallMs) + '，其余未充入') : '与插电时长基本一致' },
+                    { k: 'dur', label: '充电时长', value: fmtDur(sess.chgMs),
+                        /* 说明：v1.0.12：充电时长里再拆出「亮屏充 / 息屏充」；
+                         * 两者之和 = 总充电时长（屏幕状态未知的采样不计入任一侧）。 */
+                        sub: (sess.chgMsOn > 0 || sess.chgMsOff > 0)
+                            ? ('亮屏充 ' + fmtDur(sess.chgMsOn) + ' · 息屏充 ' + fmtDur(sess.chgMsOff))
+                            : (sess.wallMs > sess.chgMs + 60000
+                                ? ('插电共 ' + fmtDur(sess.wallMs) + '，其余未充入') : '与插电时长基本一致') },
                     { k: 'pwavg', label: '平均充电功率', value: sess.pwAvg > 0 ? fmtW(sess.pwAvg) : '—', sub: '只计真正充入的时段' },
                     { k: 'pwpeak', label: '峰值充电功率', value: sess.pwPeak > 0 ? fmtW(sess.pwPeak) : '—', sub: '60 秒采样点的最高值' },
                     { k: 'bt', label: '电池温度', value: (sess.btLo > 0 && sess.btHi > 0)

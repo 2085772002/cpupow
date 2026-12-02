@@ -30,6 +30,10 @@ RunMode parse_manual_mode_file(void)
     char *end = start + strlen(start) - 1;
     while (end > start && isspace((unsigned char)*end)) *end-- = '\0';
 
+    /* 说明：v1.0.8：auto/自动 = 取消当前应用的单独规则（把决定权还给默认与自动判定）。 */
+    if (strcmp(start, "auto") == 0 || strcmp(start, "自动") == 0 || strcmp(start, "-") == 0)
+        return MODE_AUTO;
+
     /* 说明：校验模式名 */
     for (int i = 0; i < MODE_COUNT; i++) {
         if (strcmp(mode_names[i], start) == 0) {
