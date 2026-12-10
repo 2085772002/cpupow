@@ -3,6 +3,7 @@
  */
 (function () {
     'use strict';
+    const tr = window.CPText.tr;
     var h = React.createElement;
 
     /* 说明：路径常量 */
@@ -39,23 +40,23 @@
             else if (window.showToast) window.showToast(msg);
         },
         /* 说明：具体配置事务由 cpu_policy_service 接管；未装载服务时禁止退回旧的覆盖式写入。 */
-        writeJson: function () { return Promise.resolve({ ok: false, msg: '配置事务服务尚未装载' }); }
+        writeJson: function () { return Promise.resolve({ ok: false, msg: tr('配置事务服务尚未装载') }); }
 
     };
 
     /* 说明：状态和日志统一经基础设施读取，页面不拼接设备命令。 */
     KsuService.readRuntimeStatus = async function () {
         var result = await KsuService.exec('sh ' + MODULE_DIR + '/bin/status.sh');
-        if (!result || result.errno !== 0) throw new Error('运行状态读取失败，请检查 Root 授权和模块文件');
+        if (!result || result.errno !== 0) throw new Error(tr('运行状态读取失败，请检查 Root 授权和模块文件'));
         var value;
-        try { value = JSON.parse(result.stdout); } catch (e) { throw new Error('运行状态数据不完整'); }
+        try { value = JSON.parse(result.stdout); } catch (e) { throw new Error(tr('运行状态数据不完整')); }
         if (!value || value.schema !== 1 || !value.daemon || !value.watchdog || !value.module ||
             !Number.isFinite(value.checked_uptime_s) || value.checked_uptime_s < 0 ||
             typeof value.daemon.running !== 'boolean' || typeof value.watchdog.running !== 'boolean' ||
             typeof value.module.disabled !== 'boolean' || typeof value.module.removing !== 'boolean' ||
             typeof value.boot_id !== 'string' || !value.boot_id ||
             (value.daemon.running && (!Number.isInteger(value.daemon.pid) || value.daemon.pid <= 0 || !Number.isInteger(value.daemon.start_ticks) || value.daemon.start_ticks <= 0))) {
-            throw new Error('运行状态格式无效');
+            throw new Error(tr('运行状态格式无效'));
         }
         return value;
     };
@@ -64,10 +65,10 @@
         var cmd = 'if [ -f ' + file + ' ]; then printf "CPLOG:present\\n"; tail -n 300 ' + file +
             '; elif [ -d ' + MODULE_DIR + ' ] && [ ! -e ' + file + ' ]; then printf "CPLOG:missing\\n"; else exit 1; fi';
         var result = await KsuService.exec(cmd);
-        if (!result || result.errno !== 0) throw new Error('日志读取失败，请检查文件权限后重试');
+        if (!result || result.errno !== 0) throw new Error(tr('日志读取失败，请检查文件权限后重试'));
         var text = String(result.stdout || ''), end = text.indexOf('\n');
         var tag = end < 0 ? text.trim() : text.slice(0, end).trim();
-        if (tag !== 'CPLOG:present' && tag !== 'CPLOG:missing') throw new Error('日志返回格式无效');
+        if (tag !== 'CPLOG:present' && tag !== 'CPLOG:missing') throw new Error(tr('日志返回格式无效'));
         return { exists: tag === 'CPLOG:present', lines: tag === 'CPLOG:missing' ? [] : text.slice(end + 1).split('\n').filter(function (line) { return line.trim(); }) };
     };
 
@@ -93,16 +94,16 @@
     async function readProfileRaw(kind, job) {
         var path = MODULE_DIR + '/profile_battery.json';
         var read = async function (cmd) {
-            if (job.cancelled || Date.now() > job.deadline) throw new Error('耗电数据读取已取消或超时');
+            if (job.cancelled || Date.now() > job.deadline) throw new Error(tr('耗电数据读取已取消或超时'));
             var r = await KsuService.exec(cmd);
-            if (job.cancelled || Date.now() > job.deadline) throw new Error('耗电数据读取已取消或超时');
-            if (!r || (r.errno !== undefined && r.errno !== 0)) throw new Error('耗电数据读取失败：' + ((r && r.stderr) || '文件不可用'));
+            if (job.cancelled || Date.now() > job.deadline) throw new Error(tr('耗电数据读取已取消或超时'));
+            if (!r || (r.errno !== undefined && r.errno !== 0)) throw new Error(tr('耗电数据读取失败：') + ((r && r.stderr) || tr('文件不可用')));
             return String(r.stdout || r.output || '').trim();
         };
         var parse = function (text) {
             var p;
-            try { p = JSON.parse(text); } catch (e) { throw new Error('耗电数据数据不完整或格式无效'); }
-            if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('耗电数据格式无效');
+            try { p = JSON.parse(text); } catch (e) { throw new Error(tr('耗电数据数据不完整或格式无效')); }
+            if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error(tr('耗电数据格式无效'));
             return p;
         };
         for (var attempt = 0; attempt < 2; attempt++) {
@@ -118,7 +119,7 @@
                 return parse(plain);
             }
             var bytes = Number(match[1]), before = match[2];
-            if (!(bytes > 0) || bytes > 16 * 1024 * 1024) throw new Error('耗电数据大小异常');
+            if (!(bytes > 0) || bytes > 16 * 1024 * 1024) throw new Error(tr('耗电数据大小异常'));
             if (bytes <= 49152) return parse(await read('cat ' + path + ' 2>/dev/null'));
             var chunks = [], chunkSize = 24576;
             for (var offset = 0; offset < bytes; offset += chunkSize) {
@@ -129,9 +130,9 @@
                 if (offset) await new Promise(function (done) { setTimeout(done, 0); });
                 var text = await read('dd if=' + path + ' bs=' + chunkSize + ' skip=' + (offset / chunkSize) + ' count=1 2>/dev/null | base64 | tr -d "\\r\\n"');
                 var binary;
-                try { binary = atob(text); } catch (e) { throw new Error('耗电数据分块传输失败'); }
+                try { binary = atob(text); } catch (e) { throw new Error(tr('耗电数据分块传输失败')); }
                 var expected = Math.min(chunkSize, bytes - offset);
-                if (binary.length !== expected) throw new Error('耗电数据分块长度不完整');
+                if (binary.length !== expected) throw new Error(tr('耗电数据分块长度不完整'));
                 chunks.push(binary);
             }
             var after = await read('sha256sum ' + path + ' 2>/dev/null');
@@ -146,16 +147,16 @@
                     }
                     decoded = new TextDecoder('utf-8', { fatal: true }).decode(data);
                 } else decoded = decodeURIComponent(Array.prototype.map.call(raw, function (c) { return '%' + ('0' + c.charCodeAt(0).toString(16)).slice(-2); }).join(''));
-            } catch (e) { throw new Error('耗电数据编码无效'); }
+            } catch (e) { throw new Error(tr('耗电数据编码无效')); }
             return parse(decoded);
         }
-        throw new Error('耗电数据更新较快，本次未取得一致快照；可重新刷新');
+        throw new Error(tr('耗电数据更新较快，本次未取得一致快照；可重新刷新'));
     }
     /* 说明：同一模型共用一次传输，各组件独立订阅；最后一个订阅者退出即取消后续分块，切页不遗留原生命令队列。 */
     KsuService.readProfile = function (kind, options) {
         options = options || {}; var key = 'battery';
         var signal = options.signal, cached = profileCache[key];
-        if (signal && signal.aborted) return Promise.reject(new Error('耗电数据读取已取消'));
+        if (signal && signal.aborted) return Promise.reject(new Error(tr('耗电数据读取已取消')));
         if (options.cache === true && !options.force && cached && Date.now() - cached.at < 5000) return Promise.resolve(cached.value);
         var job = profileReads[key];
         if (!job || job.cancelled) {
@@ -177,9 +178,9 @@
                 if (--job.users === 0 && error) job.cancelled = true;
                 if (error) reject(error); else resolve(value);
             }
-            function cancel() { finish(new Error('耗电数据读取已取消')); }
+            function cancel() { finish(new Error(tr('耗电数据读取已取消'))); }
             if (signal) signal.addEventListener('abort', cancel, { once: true });
-            timer = setTimeout(function () { finish(new Error('耗电数据读取超时，请刷新重试')); }, 20000);
+            timer = setTimeout(function () { finish(new Error(tr('耗电数据读取超时，请刷新重试'))); }, 20000);
             job.promise.then(function (value) { finish(null, value); }, function (error) { finish(error); });
         });
     };

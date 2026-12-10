@@ -1,6 +1,7 @@
 /* 说明：底部上拉分页的公共交互；只有到达末尾后继续上拉并松手才提交一页。 */
 (function (CP) {
     'use strict';
+    const tr = window.CPText.tr;
     const threshold = 56;
     CP.usePullUpLoad = function (options) {
         const ref = React.useRef(null), latest = React.useRef(options);
@@ -24,7 +25,7 @@
                 timer = setTimeout(() => {
                     if (!alive) return;
                     Promise.resolve().then(() => latest.current.onLoad()).catch(() => {
-                        if (CP.KsuService) CP.KsuService.toast('应用加载失败，请重新上拉');
+                        if (CP.KsuService) CP.KsuService.toast(tr('应用加载失败，请重新上拉'));
                     }).finally(() => { busy = false; if (alive) reset(); });
                 }, 50);
             };
