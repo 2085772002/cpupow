@@ -1,5 +1,6 @@
 (function (CP) {
   'use strict';
+  const tr = window.CPText.tr;
   const h = CP.h;
   const KsuService = CP.KsuService;
   const Icon = CP.Icon;
@@ -15,7 +16,7 @@
 const PageBody = React.memo(function (props) { return h(props.component); });
 /* 说明：warmMs 是「预热窗口」——组件挂载后允许后台取数的时长，到点收回预热态，
  * 避免后台常驻轮询。耗电页要读整份历史 JSON，窗口放宽。 */
-const ROUTES = [{id:'status',label:'状态',icon:'activity',component:StatusPage},{id:'battery',label:'耗电',icon:'battery',component:BatteryPage,warmMs:9000},{id:'apps',label:'应用',icon:'grid',component:AppManager},{id:'config',label:'配置',icon:'settings',component:CP.ConfigPage},{id:'logs',label:'日志',icon:'file-text',component:LogViewer}];
+const ROUTES = [{id:'status',label:tr('状态'),icon:'activity',component:StatusPage},{id:'battery',label:tr('耗电'),icon:'battery',component:BatteryPage,warmMs:9000},{id:'apps',label:tr('应用'),icon:'grid',component:AppManager},{id:'config',label:tr('配置'),icon:'settings',component:CP.ConfigPage},{id:'logs',label:tr('日志'),icon:'file-text',component:LogViewer}];
 /* 说明：启动之后的预热顺序，便宜的先做、昂贵的最后做。
  * 状态页是首屏，不在这里（它由启动页直接等）。 */
 const WARM_ORDER = ['config', 'logs', 'apps', 'battery'];
@@ -23,7 +24,7 @@ const WARM_ORDER = ['config', 'logs', 'apps', 'battery'];
  * 这样文字变色与图标胶囊在事件回调里立刻生效，与浏览器原生的 :active 背景同一帧，
  * 不会被页面首次构建或 transition 调度拖慢。React 状态只用于后续保持一致。 */
 const BottomNavigation = React.memo(function (props) {
-    return h('nav', { ref: props.navRef, className: 'cp-bottom-nav', role: 'tablist', 'aria-label': '页面导航' },
+    return h('nav', { ref: props.navRef, className: 'cp-bottom-nav', role: 'tablist', 'aria-label': tr('页面导航') },
         ROUTES.map(route => h('button', {
             key: route.id, id: 'tab-' + route.id, type: 'button', role: 'tab',
             'data-nav-tab': route.id, 'aria-controls': 'page-' + route.id,
@@ -105,7 +106,7 @@ const PageFrame = React.memo(function (props) {
             h(CP.PageActiveContext.Provider, { value: scope }, mounted ? h(PageBody, { component: route.component }) : null)),
         showOverlay ? h('div', { className: 'cp-page-loading', role: 'status', 'aria-live': 'polite',
             'data-page-loader': route.id }, [h('span', { className: 'cp-loading-ring', 'aria-hidden': true }),
-            h('strong', null, route.label + '页面加载中…'), h('span', null, '可以随时切换其他页面')]) : null
+            h('strong', null, route.label + tr('页面加载中…')), h('span', null, tr('可以随时切换其他页面'))]) : null
     ]);
 });
 const App = () => {
@@ -225,8 +226,8 @@ const App = () => {
                      * 转圈用 transform 动画走合成线程，主线程被 sh 占住时仍能正常旋转。 */
                     ready ? null : h('div', { className: 'cp-boot', role: 'status', 'aria-live': 'polite' }, [
                         h('span', { className: 'cp-boot-ring', 'aria-hidden': true }),
-                        h('strong', { className: 'cp-boot-title' }, '正在加载'),
-                        h('span', { className: 'cp-boot-hint' }, '正在读取运行状态…')
+                        h('strong', { className: 'cp-boot-title' }, tr('正在加载')),
+                        h('span', { className: 'cp-boot-hint' }, tr('正在读取运行状态…'))
                     ])
                 ]);
             };
@@ -246,7 +247,7 @@ const App = () => {
   } catch (e) {
     console.error(e);
     var sk2 = document.getElementById('skeleton');
-    if (sk2) sk2.innerHTML = '<div style="color:#ef4444;padding:24px;text-align:center;font-size:14px;line-height:1.6;max-width:90%;">⚠️ 引擎加载失败: ' + e.message + '<br><br>请检查 ./lib/ 文件完整性</div>';
+    if (sk2) sk2.innerHTML = tr('<div style="color:#ef4444;padding:24px;text-align:center;font-size:14px;line-height:1.6;max-width:90%;">⚠️ 引擎加载失败: ') + e.message + tr('<br><br>请检查 ./lib/ 文件完整性</div>');
   }
 
 })(window.CP = window.CP || {});

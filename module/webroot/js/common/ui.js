@@ -1,6 +1,7 @@
 /* 说明：ui.js — 图标组件与模式常量 */
 (function () {
     'use strict';
+    const tr = window.CPText.tr;
     var h = CP.h;
 
     var IconPaths = {
@@ -152,13 +153,13 @@
                 },
                 onError: fail
             }) : null,
-            pending ? h('span', { key: 'loading', className: 'cp-icon-loading', role: 'status', 'aria-label': '正在加载应用图标' }, h('span', { className: 'cp-loading-ring', 'aria-hidden': 'true' })) : null,
+            pending ? h('span', { key: 'loading', className: 'cp-icon-loading', role: 'status', 'aria-label': tr('正在加载应用图标') }, h('span', { className: 'cp-loading-ring', 'aria-hidden': 'true' })) : null,
             props.children || null
         ]);
     };
 
     var MODES = ['powersave', 'balance', 'performance', 'fast'];
-    var MODE_LABELS = { powersave: '省电 ⚡️', balance: '均衡 ⚖️', performance: '性能 🚀', fast: '极速 🔥' };
+    var MODE_LABELS = { powersave: tr('省电 ⚡️'), balance: tr('均衡 ⚖️'), performance: tr('性能 🚀'), fast: tr('极速 🔥') };
     var MODE_CLASS = { powersave: 'mode-save', balance: 'mode-bal', performance: 'mode-perf', fast: 'mode-fast' };
 
     /* 说明：v1.15.0 问号提示：包在文字外即可让专业名词/截断包名可点按查看说明。
@@ -174,7 +175,7 @@
     /* 说明：术语问号：行内小圆点 ?，点按展开解释（用于图表口径、配置项命名） */
     var TipQ = function (props) {
         return h('span', { className: 'tip' }, [
-            h('button', { type: 'button', className: 'tip-q', 'aria-label': '说明' }, '?'),
+            h('button', { type: 'button', className: 'tip-q', 'aria-label': tr('说明') }, '?'),
             h('span', { className: 'tip-body' }, props.body || '')
         ]);
     };
@@ -188,7 +189,7 @@
         var cls = 'text-[10px] text-slate-400 leading-relaxed';
         if (props.className) cls += ' ' + props.className;
         return h('details', { className: cls }, [
-            h('summary', { className: 'cursor-pointer select-none' }, props.label || 'ⓘ 说明'),
+            h('summary', { className: 'cursor-pointer select-none' }, props.label || tr('ⓘ 说明')),
             h('div', { className: 'mt-1 space-y-1' }, props.children)
         ]);
     }

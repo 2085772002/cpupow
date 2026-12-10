@@ -7,6 +7,7 @@
  */
 (function (CP) {
     'use strict';
+    const tr = window.CPText.tr;
     var h = CP.h;
     var KsuService = CP.KsuService;
     var Icon = CP.Icon;
@@ -23,20 +24,20 @@
     var POINT_HIDE_MS = 300;
 
     function fmtDur(ms) {
-        if (!ms || ms < 1000) return '0 秒';
+        if (!ms || ms < 1000) return tr('0 秒');
         var s = Math.floor(ms / 1000);
-        if (s < 60) return s + ' 秒';
+        if (s < 60) return s + tr(' 秒');
         var m = Math.floor(s / 60); s = s % 60;
-        if (m < 60) return m + ' 分' + (s ? ' ' + s + ' 秒' : '');
+        if (m < 60) return m + tr(' 分') + (s ? ' ' + s + tr(' 秒') : '');
         var hh = Math.floor(m / 60); m = m % 60;
-        if (hh < 24) return hh + ' 小时' + (m ? ' ' + m + ' 分' : '');
+        if (hh < 24) return hh + tr(' 小时') + (m ? ' ' + m + tr(' 分') : '');
         var d = Math.floor(hh / 24); hh = hh % 24;
-        return d + ' 天' + (hh ? ' ' + hh + ' 小时' : '');
+        return d + tr(' 天') + (hh ? ' ' + hh + tr(' 小时') : '');
     }
     /* 说明：单个时长文本（区间退化成一个值时用）：与 fmtRange 同精度 */
     var fmtHours = function (hh) {
         if (!(hh > 0)) return '—';
-        return hh >= 100 ? (hh / 24).toFixed(1) + ' 天' : hh.toFixed(1) + ' 小时';
+        return hh >= 100 ? (hh / 24).toFixed(1) + tr(' 天') : hh.toFixed(1) + tr(' 小时');
     };
     /* 说明：续航区间文本（v1.23.2）：两端共用单位，只写一次（「5.2~12.4 小时」），
  * 比「5.2 小时~12.4 小时」短一半——卡片一行放得下，也不用缩字号。
@@ -44,8 +45,8 @@
  */
     var fmtRange = function (lo, hi) {
         if (!(lo > 0) || !(hi > 0)) return '—';
-        if (hi >= 100) return (lo / 24).toFixed(1) + '~' + (hi / 24).toFixed(1) + ' 天';
-        return lo.toFixed(1) + '~' + hi.toFixed(1) + ' 小时';
+        if (hi >= 100) return (lo / 24).toFixed(1) + '~' + (hi / 24).toFixed(1) + tr(' 天');
+        return lo.toFixed(1) + '~' + hi.toFixed(1) + tr(' 小时');
     };
     var fmtW = function (mw) {
         /* 说明：v1.23.1：原实现 <100 mW 一律显「<0.1 W」、100~149 mW 显「0.1 W」，
@@ -88,11 +89,11 @@
 
     /* 说明：v1.28.0：默认网络为独立维度，不能覆盖充放线色或息屏底纹。 */
     var NET_META = {
-        '-1': { text: '未记录', color: '#cbd5e1' },
-        0: { text: '无网络', color: '#64748b' },
+        '-1': { text: tr('未记录'), color: '#cbd5e1' },
+        0: { text: tr('无网络'), color: '#64748b' },
         1: { text: 'WLAN', color: '#0ea5e9' },
-        2: { text: '纯流量', color: '#f59e0b' },
-        3: { text: '其他网络', color: '#8b5cf6' }
+        2: { text: tr('纯流量'), color: '#f59e0b' },
+        3: { text: tr('其他网络'), color: '#8b5cf6' }
     };
     function ptNet(p) {
         var v = p && p[10];
@@ -118,7 +119,7 @@
     }
     function networkLane(hist, x, left, right, top) {
         var els = [h('text', { key: 'label', x: left - 4, y: top + 5.5,
-            textAnchor: 'end', fontSize: 7, fill: '#94a3b8' }, '网络')];
+            textAnchor: 'end', fontSize: 7, fill: '#94a3b8' }, tr('网络'))];
         if (hist.length > 1) els.push(h('rect', { key: 'bg', x: left, y: top,
             width: right - left, height: 6, fill: NET_META[-1].color, opacity: 0.35 }));
         networkSegments(hist).forEach(function (seg, i) {
@@ -133,12 +134,12 @@
     }
     function NetworkLegend() {
         return h('div', { className: 'flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[9px] text-slate-400',
-            'data-network-legend': 'true' }, [h('span', { key: 'title' }, '网络区间')].concat(
+            'data-network-legend': 'true' }, [h('span', { key: 'title' }, tr('网络区间'))].concat(
             [1, 2, 0, 3, -1].map(function (k) {
                 return h('span', { key: k, className: 'flex items-center gap-1' }, [
                     h('span', { key: 'c', className: 'inline-block w-3 h-0.5 rounded',
                         style: { background: NET_META[k].color, opacity: k < 0 ? 0.5 : 1 } }),
-                    k < 0 ? '未记录/缺口' : NET_META[k].text]);
+                    k < 0 ? tr('未记录/缺口') : NET_META[k].text]);
             })));
     }
 
@@ -346,7 +347,7 @@
                 textAnchor: pair[1], fontSize: 8, fill: '#94a3b8' }, fmtClock(pair[0])));
         });
         kids.push(networkLane(hist, x, padL, W - padR, padT + lineH + 5));
-        kids.push(h('text', { key: 'axu', x: padL, y: padT - 5, fontSize: 8, fill: '#94a3b8' }, '电量'));
+        kids.push(h('text', { key: 'axu', x: padL, y: padT - 5, fontSize: 8, fill: '#94a3b8' }, tr('电量')));
 
         /* 说明：v1.18.0 单点悬浮详情（v1.21.1：浮窗避手 + 指示线）
  * v1.21.1 修复：原实现浮窗贴点右侧、纵向夹在绘图区内，手指按住曲线时
@@ -364,7 +365,7 @@
                 pointerEvents: 'none' }));
             kids.push(h('circle', { key: 'hvc', cx: hx, cy: hy, r: 4, fill: '#6366f1',
                 stroke: '#fff', strokeWidth: 1.5, pointerEvents: 'none' }));
-            var appName = (p[2] >= 0 && pkgs[p[2]]) ? pkgs[p[2]] : '无前台';
+            var appName = (p[2] >= 0 && pkgs[p[2]]) ? pkgs[p[2]] : tr('无前台');
             if (appName.length > 16) appName = appName.slice(0, 15) + '…';
             var mwV = (p.length > 5 ? p[5] : 0) || 0;
             var btV = (p.length > 6 ? p[6] : 0) || 0;
@@ -378,16 +379,16 @@
             /* 说明：v1.25.0：充放状态按"充电中 / 已充满 / 插电未充电 / 放电中"如实显示。
  * 满电 100% 插着充电器时是"已充满"，不再误报"充电中"。
  */
-            var stateTxt = (scrV === 0 ? '息屏' : (scrV === 1 ? (touV === 1 ? '触摸亮屏' : '静止亮屏') : '屏幕未知')) +
+            var stateTxt = (scrV === 0 ? tr('息屏') : (scrV === 1 ? (touV === 1 ? tr('触摸亮屏') : tr('静止亮屏')) : tr('屏幕未知'))) +
                 ' · ' + CHG_KIND_TEXT[ptChgKind(p)];
             var rows = [
-                fmtClock(p[0]) + ' · 电量 ' + p[1] + '%',
+                fmtClock(p[0]) + tr(' · 电量 ') + p[1] + '%',
                 stateTxt,
-                '网络 ' + NET_META[ptNet(p)].text,
-                '功率 ' + (mwV > 0 ? fmtW(mwV) : '未记录'),
-                '电池 ' + (btV > 0 ? btV.toFixed(1) + '°C' : '未记录') +
-                    ' · CPU ' + (ctV > 0 ? ctV.toFixed(0) + '°C' : '未记录'),
-                '前台 ' + appName
+                tr('网络 ') + NET_META[ptNet(p)].text,
+                tr('功率 ') + (mwV > 0 ? fmtW(mwV) : tr('未记录')),
+                tr('电池 ') + (btV > 0 ? btV.toFixed(1) + '°C' : tr('未记录')) +
+                    ' · CPU ' + (ctV > 0 ? ctV.toFixed(0) + '°C' : tr('未记录')),
+                tr('前台 ') + appName
             ];
             appendPointFloat(kids, rows, hx, hy, padL, W - padR, padT, padT + lineH);
         }
@@ -621,7 +622,7 @@
         return 'dis';
     }
     /* 说明：状态文案：图上/浮层/实时卡共用，避免三处各写一套导致口径不一致 */
-    var CHG_KIND_TEXT = { chg: '充电中', full: '已充满', plug: '插电未充电', dis: '放电中' };
+    var CHG_KIND_TEXT = { chg: tr('充电中'), full: tr('已充满'), plug: tr('插电未充电'), dis: tr('放电中') };
 
     /* 说明：v1.32.0 充电会话切分（纯函数：零 IO、无 DOM、无 state）
  * 需求：耗电页此前只有放电侧统计（三档功耗 / 理论续航 / 应用排行全是放电口径），
@@ -802,7 +803,7 @@
                     textAnchor: 'start', fontSize: 7, fill: '#16a34a' }, v + '%'));
             });
             kids.push(h('text', { key: 'pcu', x: W - padR + 3, y: padT - 4,
-                fontSize: 7, fill: '#16a34a' }, '电量'));
+                fontSize: 7, fill: '#16a34a' }, tr('电量')));
             /* 说明：v1.0.4：标出「电量首次到 100%」那一针的位置。
              * 100% 不等于停止充入——内核在顶充阶段仍报 Charging，功率继续进电池；
              * 这条线让用户一眼看到「充满之后还充了多久」，而不是拿它当终点截断。 */
@@ -866,7 +867,7 @@
                 fontSize: 8, fill: '#94a3b8' }, fmtClock(tv)));
         });
         kids.push(h('text', { key: 'xl', x: W - padR, y: H - 16, textAnchor: 'end',
-            fontSize: 7, fill: '#94a3b8' }, '时刻'));
+            fontSize: 7, fill: '#94a3b8' }, tr('时刻')));
         if (selected) {
             var sx = x(selected), sy = y(selected.mw);
             kids.push(h('line', { key: 'selected', 'data-charge-crosshair': 'true',
@@ -902,7 +903,7 @@
              */
             style: { display: 'block', touchAction: 'pan-y', userSelect: 'none',
                 WebkitUserSelect: 'none', WebkitTouchCallout: 'none', outline: 'none' },
-            role: 'group', 'aria-label': '充电曲线采样点', 'data-charge-chart': 'time',
+            role: 'group', 'aria-label': tr('充电曲线采样点'), 'data-charge-chart': 'time',
             onPointerDown: function (e) {
                 if (e.button !== 0 || e.isPrimary === false) return;
                 var svg = e.currentTarget;
@@ -938,20 +939,20 @@
     /* 说明：读取对应的 hist 原针；按放电浮窗的六行节奏排版，长包名仅缩写在图中。 */
     function chargePointRows(p, sample, pkgs) {
         var app = sample[2] >= 0 ? pkgs[sample[2]] : null;
-        if (typeof app !== 'string') app = sample[2] === -1 ? '无前台' : '未记录';
+        if (typeof app !== 'string') app = sample[2] === -1 ? tr('无前台') : tr('未记录');
         if (app.length > 16) app = app.slice(0, 15) + '…';
-        var screen = sample[3] === 0 ? '息屏' : (sample[3] === 1
-            ? (sample[8] === 1 ? '触摸亮屏' : (sample[8] === 0 ? '静止亮屏' : '亮屏')) : '屏幕未知');
+        var screen = sample[3] === 0 ? tr('息屏') : (sample[3] === 1
+            ? (sample[8] === 1 ? tr('触摸亮屏') : (sample[8] === 0 ? tr('静止亮屏') : tr('亮屏'))) : tr('屏幕未知'));
         var temp = function (v, digits) {
-            return typeof v === 'number' && isFinite(v) && v > 0 ? v.toFixed(digits) + '°C' : '未记录';
+            return typeof v === 'number' && isFinite(v) && v > 0 ? v.toFixed(digits) + '°C' : tr('未记录');
         };
         return [
-            fmtClock(p.t) + ' · 电量 ' + (p.cap >= 0 && p.cap <= 100 ? p.cap + '%' : '未记录'),
+            fmtClock(p.t) + tr(' · 电量 ') + (p.cap >= 0 && p.cap <= 100 ? p.cap + '%' : tr('未记录')),
             screen + ' · ' + CHG_KIND_TEXT[p.kind],
-            '网络 ' + NET_META[ptNet(sample)].text,
-            '功率 ' + fmtW(p.mw),
-            '电池 ' + temp(sample[6], 1) + ' · CPU ' + temp(sample[7], 0),
-            '前台 ' + app
+            tr('网络 ') + NET_META[ptNet(sample)].text,
+            tr('功率 ') + fmtW(p.mw),
+            tr('电池 ') + temp(sample[6], 1) + ' · CPU ' + temp(sample[7], 0),
+            tr('前台 ') + app
         ];
     }
 
@@ -1040,11 +1041,11 @@
  * v1.34.0：亮屏/息屏统一改称整机亮屏/整机息屏。
  */
         var defs = [
-            ['all', '整机平均', 'bg-slate-400'],
-            ['on', '整机亮屏', 'bg-teal-400'],
-            ['idle', '静止亮屏', 'bg-sky-400'],
-            ['touch', '触摸亮屏', 'bg-brand-500'],
-            ['off', '整机息屏', 'bg-violet-400']
+            ['all', tr('整机平均'), 'bg-slate-400'],
+            ['on', tr('整机亮屏'), 'bg-teal-400'],
+            ['idle', tr('静止亮屏'), 'bg-sky-400'],
+            ['touch', tr('触摸亮屏'), 'bg-brand-500'],
+            ['off', tr('整机息屏'), 'bg-violet-400']
         ];
         out.ok = true;
         out.capPct = capPct;
@@ -1249,7 +1250,7 @@
                 var next = await KsuService.readProfile('battery', { signal: controller.signal, cache: !force, force: !!force });
                 if (scope.isActive() && revision === generation.current) startRender(function () { if (scope.isActive() && revision === generation.current) { setProf(next); setLoadError(''); } });
             } catch (e) {
-                if (scope.isActive() && revision === generation.current) setLoadError(e.message || '耗电数据读取失败');
+                if (scope.isActive() && revision === generation.current) setLoadError(e.message || tr('耗电数据读取失败'));
             } finally {
                 if (readController.current === controller) { loadingRef.current = false; readController.current = null; }
                 if (scope.isActive() && revision === generation.current) setLoading(false);
@@ -1686,8 +1687,8 @@
         var battTCur = prof ? (prof.batt_t_cur_c || 0) : 0;
         var cpuTCur = prof ? (prof.cpu_t_cur_c || 0) : 0;
         /* 说明：v1.20.0 需求3-3：温度状态文字提示，阈值为常用经验值 */
-        var btState = battTCur <= 0 ? null : (battTCur >= 42 ? '过热' : (battTCur >= 38 ? '偏高' : '正常'));
-        var ctState = cpuTCur <= 0 ? null : (cpuTCur > 60 ? '过热' : (cpuTCur >= 50 ? '偏高' : '正常'));
+        var btState = battTCur <= 0 ? null : (battTCur >= 42 ? tr('过热') : (battTCur >= 38 ? tr('偏高') : tr('正常')));
+        var ctState = cpuTCur <= 0 ? null : (cpuTCur > 60 ? tr('过热') : (cpuTCur >= 50 ? tr('偏高') : tr('正常')));
         /* 说明：v1.26.0：删掉「已使用时长三口径」整条链（nowS/fullAt/plugAt/disMs/unplugAt/
  * usedStartS/usedRaw/usedFallback）。
  * 这条链 v1.23.3 就已经没有展示位（卡片删了），只剩排行在用；
@@ -1855,13 +1856,13 @@
                     h('div', { className: 'flex items-center gap-1.5 min-w-0' }, [
                         h('span', { className: 'p-1 rounded-md shrink-0 bg-teal-50 dark:bg-teal-500/10 text-teal-600 dark:text-teal-400' },
                             h(Icon, { name: 'zap', className: 'w-3 h-3' })),
-                        h('span', { className: 'text-[10px] text-slate-400 font-bold whitespace-nowrap' }, '充电曲线')
+                        h('span', { className: 'text-[10px] text-slate-400 font-bold whitespace-nowrap' }, tr('充电曲线'))
                     ]),
                     h('div', { className: 'flex items-center gap-1 shrink-0' }, [
                         /* 说明：v1.0.1：三段区间——「到不再充入」看实际充进去的那段曲线，
                          * 「到满电」看冲到 100% 为止，「整段」连已满挂着的时间一起看。 */
-                        h('div', { className: 'flex rounded-md overflow-hidden border border-slate-200 dark:border-white/10', role: 'tablist', 'aria-label': '充电曲线区间' },
-                            [['stop', '到停止充入'], ['all', '整段插电']].map(function (it) {
+                        h('div', { className: 'flex rounded-md overflow-hidden border border-slate-200 dark:border-white/10', role: 'tablist', 'aria-label': tr('充电曲线区间') },
+                            [['stop', tr('到停止充入')], ['all', tr('整段插电')]].map(function (it) {
                                 var on = chgRange === it[0];
                                 return h('button', {
                                     key: it[0], type: 'button', role: 'tab', 'aria-selected': on ? 'true' : 'false',
@@ -1874,35 +1875,35 @@
                             'data-charge-toggle': 'true',
                             onClick: function () { setChgOpen(false); },
                             className: 'text-[9px] font-bold text-teal-600 dark:text-teal-400 px-2 py-1 rounded-md bg-teal-50 dark:bg-teal-500/10 active:opacity-60'
-                        }, '收起 ▲')
+                        }, tr('收起 ▲'))
                     ])
                 ]),
                 /* 说明：v1.0.5：统计独占一行，允许换行，任何宽度都不会被截断。 */
                 h('div', { key: 'chgstat', className: 'flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1.5 text-[9px] text-slate-400' }, [
-                    h('span', { key: 'a' }, '功率 × 时间'),
+                    h('span', { key: 'a' }, tr('功率 × 时间')),
                     h('span', { key: 'b', className: 'text-slate-300 dark:text-slate-600' }, '·'),
-                    h('span', { key: 'c', className: 'tabular-nums' }, chgPts.length + ' 点'),
+                    h('span', { key: 'c', className: 'tabular-nums' }, chgPts.length + tr(' 点')),
                     h('span', { key: 'd', className: 'text-slate-300 dark:text-slate-600' }, '·'),
                     h('span', { key: 'e', className: 'tabular-nums' }, fmtDur(chgWinMs)),
                     h('span', { key: 'f', className: 'text-slate-300 dark:text-slate-600' }, '·'),
                     h('span', { key: 'g', className: 'tabular-nums font-bold text-teal-600 dark:text-teal-400' },
-                        '充入 ' + chgWinWh.toFixed(2) + ' Wh')
+                        tr('充入 ') + chgWinWh.toFixed(2) + ' Wh')
                 ]),
                 chgSvg || h('div', { className: 'text-[10px] text-slate-400 py-4 text-center' },
-                    '充电采样不足：至少需要 2 个带功率的采样点'),
+                    tr('充电采样不足：至少需要 2 个带功率的采样点')),
                 /* 说明：v1.0.1：按「功率 / 电量」分组，虚线就是均值，不用再靠文字解释。 */
                 h('div', { key: 'legend', className: 'flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5 text-[9px] font-medium text-slate-500 dark:text-slate-400' }, [
-                    h(LegendGroup, { key: 'g1', title: '功率', children: [
-                        h(LegendItem, { key: 'chg', color: '#0d9488', label: '充电中' }),
-                        h(LegendItem, { key: 'full', color: '#94a3b8', label: '已满/插电' }),
-                        h(LegendItem, { key: 'avg', color: '#f59e0b', dash: '4 3', width: 1, label: '平均' })
+                    h(LegendGroup, { key: 'g1', title: tr('功率'), children: [
+                        h(LegendItem, { key: 'chg', color: '#0d9488', label: tr('充电中') }),
+                        h(LegendItem, { key: 'full', color: '#94a3b8', label: tr('已满/插电') }),
+                        h(LegendItem, { key: 'avg', color: '#f59e0b', dash: '4 3', width: 1, label: tr('平均') })
                     ]}),
-                    h(LegendGroup, { key: 'g2', title: '电量·右轴', children: [
-                        h(LegendItem, { key: 'pct', color: '#16a34a', width: 1.4, label: '充电百分比' })
+                    h(LegendGroup, { key: 'g2', title: tr('电量·右轴'), children: [
+                        h(LegendItem, { key: 'pct', color: '#16a34a', width: 1.4, label: tr('充电百分比') })
                     ]}),
                     /* 说明：v1.0.12：底纹与放电图同款，图例里也标一下，不然用户不知道紫底是什么。 */
-                    h(LegendGroup, { key: 'g3', title: '背景', children: [
-                        h(LegendItem, { key: 'off', chip: true, color: '#a855f7', opacity: 0.13, label: '息屏' })
+                    h(LegendGroup, { key: 'g3', title: tr('背景'), children: [
+                        h(LegendItem, { key: 'off', chip: true, color: '#a855f7', opacity: 0.13, label: tr('息屏') })
                     ]})
                 ])
             ]);
@@ -1939,10 +1940,10 @@
                         h('div', { className: 'p-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' },
                             h(Icon, { name: 'activity', className: 'w-4 h-4' })),
                         h('h3', { className: 'font-bold text-[15px] whitespace-nowrap' },
-                            cycleSel < 0 ? '本次放电' : '历史放电周期')
+                            cycleSel < 0 ? tr('本次放电') : tr('历史放电周期'))
                     ]),
                     h('span', { className: 'text-[10px] text-slate-400 font-medium' },
-                        cyclePts.length ? (fmtClock(cyclePts[0][0]) + ' ~ ' + fmtClock(cyclePts[cyclePts.length - 1][0])) : '60 秒/点')
+                        cyclePts.length ? (fmtClock(cyclePts[0][0]) + ' ~ ' + fmtClock(cyclePts[cyclePts.length - 1][0])) : tr('60 秒/点'))
                 ]),
                 /* 说明：v1.21.4 需求：周期越来越多，横向标签排不下且无法管理。
  * 改为「周期 n/m」按钮 → 点开底部浮层，浮层内可选择与删除历史周期。
@@ -1955,14 +1956,14 @@
                         'text-emerald-700 dark:text-slate-300 active:opacity-60'
                 }, [
                     h(Icon, { key: 'i', name: 'activity', className: 'w-3 h-3' }),
-                    h('span', { key: 't' }, '周期 ' + (selIdx + 1) + '/' + visCycles.length),
-                    hiddenCount > 0 ? h('span', { key: 'h', className: 'text-slate-400 font-medium' }, '（已删 ' + hiddenCount + '）') : null,
+                    h('span', { key: 't' }, tr('周期 ') + (selIdx + 1) + '/' + visCycles.length),
+                    hiddenCount > 0 ? h('span', { key: 'h', className: 'text-slate-400 font-medium' }, tr('（已删 ') + hiddenCount + '）') : null,
                     h(Icon, { key: 'c', name: 'chevron-down', className: 'w-3 h-3 opacity-60' })
                 ]) : null,
                 cyclePts.length
                     ? dischargeChart
                     : h('div', { className: 'text-[11px] text-slate-400 py-8 text-center leading-relaxed' },
-                        loading ? '加载中…' : '暂无曲线数据：守护运行约 1 分钟后开始记录\n（电量 + 前台应用，每 60 秒一针）'),
+                        loading ? tr('加载中…') : tr('暂无曲线数据：守护运行约 1 分钟后开始记录\n（电量 + 前台应用，每 60 秒一针）')),
                 /* 说明：v1.26.0：图例拆成三行（用户要求）——
  * ① 累计掉电单独一行、靠左；
  * ② 颜色线标明单独一行（字号与「分时段功率走势」图例统一为 9px）；
@@ -1972,34 +1973,34 @@
                 cyclePts.length ? h('div', { className: 'mt-1.5' }, [
                     /* 说明：第一行：累计掉电（醒目，靠左） */
                     h('div', { key: 'drop', className: 'text-[11px] font-black text-orange-600 dark:text-orange-400 whitespace-nowrap' },
-                        '累计掉电 ' + cycDropPct.toFixed(1) + '%'),
+                        tr('累计掉电 ') + cycDropPct.toFixed(1) + '%'),
                     /* 说明：v1.0.1：图例改成「分组 + 线样」。
                      * 电量是同一根线按状态变色（放电/充电/已满），温度是另一套右轴曲线，
                      * 底纹表示息屏——三者不再混在一起；温度组标题直接写「右轴」，避免被当成电量的一部分。 */
                     h('div', { key: 'legend', className: 'flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5 text-[9px] font-medium text-slate-500 dark:text-slate-400' }, [
-                        h(LegendGroup, { key: 'g1', title: '电量', children: [
-                            h(LegendItem, { key: 'dis', color: '#22c55e', label: '放电' }),
-                            h(LegendItem, { key: 'chg', color: '#94a3b8', opacity: 0.55, label: '充电' }),
-                            h(LegendItem, { key: 'full', color: '#cbd5e1', opacity: 0.85, label: '已满（插电）' })
+                        h(LegendGroup, { key: 'g1', title: tr('电量'), children: [
+                            h(LegendItem, { key: 'dis', color: '#22c55e', label: tr('放电') }),
+                            h(LegendItem, { key: 'chg', color: '#94a3b8', opacity: 0.55, label: tr('充电') }),
+                            h(LegendItem, { key: 'full', color: '#cbd5e1', opacity: 0.85, label: tr('已满（插电）') })
                         ]}),
-                        h(LegendGroup, { key: 'g2', title: '温度·右轴', children: [
-                            h(LegendItem, { key: 'bt', color: '#f59e0b', width: 1.4, label: '电池',
+                        h(LegendGroup, { key: 'g2', title: tr('温度·右轴'), children: [
+                            h(LegendItem, { key: 'bt', color: '#f59e0b', width: 1.4, label: tr('电池'),
                                 on: legend.bt, onClick: function () { setLegend(Object.assign({}, legend, { bt: !legend.bt })); } }),
                             h(LegendItem, { key: 'ct', color: '#ef4444', width: 1.4, label: 'CPU',
                                 on: legend.ct, onClick: function () { setLegend(Object.assign({}, legend, { ct: !legend.ct })); } }),
-                            h(LegendPill, { key: 'sm', color: '#ef4444', label: '平滑',
+                            h(LegendPill, { key: 'sm', color: '#ef4444', label: tr('平滑'),
                                 on: legend.smooth !== false,
                                 onClick: function () { setLegend(Object.assign({}, legend, { smooth: legend.smooth === false })); } })
                         ]}),
-                        h(LegendGroup, { key: 'g3', title: '背景', children: [
+                        h(LegendGroup, { key: 'g3', title: tr('背景'), children: [
                             h(LegendItem, { key: 'off', chip: true, color: '#a855f7', opacity: 0.13, offOpacity: 0.25,
-                                label: '息屏', on: !legend.off,
+                                label: tr('息屏'), on: !legend.off,
                                 onClick: function () { setLegend(Object.assign({}, legend, { off: !legend.off })); } })
                         ]})
                     ]),
                     h(NetworkLegend, { key: 'network' }),
                     /* 说明：第三行：操作提示（靠右） */
-                    h('div', { key: 'hint', className: 'text-[9px] text-slate-400/80 text-right mt-0.5' }, '点曲线看详情')
+                    h('div', { key: 'hint', className: 'text-[9px] text-slate-400/80 text-right mt-0.5' }, tr('点曲线看详情'))
                 ]) : null
             ]),
 
@@ -2013,23 +2014,23 @@
                 (function () {
                     var st = (chgState === null) ? (pwrNowMw > 0 ? 1 : (pwrNowMw < 0 ? 0 : -1)) : chgState;
                     var sub = st === 1 ? CHG_KIND_TEXT.chg
-                        : (st === 2 ? '已充满 · 插电'
+                        : (st === 2 ? tr('已充满 · 插电')
                         : (st === 3 ? CHG_KIND_TEXT.plug
-                        : (st === 0 ? CHG_KIND_TEXT.dis : '等待采样')));
+                        : (st === 0 ? CHG_KIND_TEXT.dis : tr('等待采样'))));
                     var tone = st === 1 ? 'chg' : (st === 0 ? 'dis' : null);
                     var val = pwrNowMw !== 0
                         ? (st === 1 ? '+' : '') + fmtW(Math.abs(pwrNowMw))
-                        : '读取中';
-                    return coreCard('实时功率', val, sub, 'zap', tone);
+                        : tr('读取中');
+                    return coreCard(tr('实时功率'), val, sub, 'zap', tone);
                 })(),
                 /* 说明：v1.20.0 需求3：温度卡补周期最高值 + 状态提示（正常/偏高/过热）
  * v1.21.4：原「偏高 · 本周期最高 41.8°」超出卡片宽度，精简为「偏高 · 峰 41.8°」
  */
-                 coreCard('电池温度', battTCur > 0 ? battTCur.toFixed(1) + '°C' : '采样中',
-                    (btState || '采样中') + (cycBtMax > 0 ? ' · 峰 ' + cycBtMax.toFixed(1) + '°' : ''),
+                 coreCard(tr('电池温度'), battTCur > 0 ? battTCur.toFixed(1) + '°C' : tr('采样中'),
+                    (btState || tr('采样中')) + (cycBtMax > 0 ? tr(' · 峰 ') + cycBtMax.toFixed(1) + '°' : ''),
                     'battery', battTCur >= 42 ? 'dis' : null),
-                 coreCard('CPU 温度', cpuTCur > 0 ? cpuTCur.toFixed(0) + '°C' : '采样中',
-                    (ctState || '采样中') + (cycCtMax > 0 ? ' · 峰 ' + cycCtMax.toFixed(0) + '°' : ''),
+                 coreCard(tr('CPU 温度'), cpuTCur > 0 ? cpuTCur.toFixed(0) + '°C' : tr('采样中'),
+                    (ctState || tr('采样中')) + (cycCtMax > 0 ? tr(' · 峰 ') + cycCtMax.toFixed(0) + '°' : ''),
                     'cpu', cpuTCur > 60 ? 'dis' : null)
             ]),
             /* 说明：行2：功耗（v1.34.0：标题改平均功耗；收起态保留整机亮屏一行，整机平均与平均耗电时长常显）
@@ -2039,17 +2040,17 @@
             h('div', { 'data-pwr-card': 'true', className: 'rounded-2xl bg-white dark:bg-[#121212] border border-slate-200/60 dark:border-white/5 p-3 shadow-sm' }, [
                 h('div', { className: 'flex items-center justify-between gap-2 mb-2' }, [
                     h('div', { className: 'flex items-center gap-1.5 min-w-0' }, [
-                        h('span', { className: 'text-[10px] text-slate-400 font-bold whitespace-nowrap' }, '平均功耗'),
+                        h('span', { className: 'text-[10px] text-slate-400 font-bold whitespace-nowrap' }, tr('平均功耗')),
                         h('span', { className: 'text-[9px] text-slate-400 truncate' },
-                            (cycleSel < 0 ? '本次放电' : '历史周期') +
-                            ' · ' + (cycStats.src === 'C' ? '5s 采样' : '60s 采样'))
+                            (cycleSel < 0 ? tr('本次放电') : tr('历史周期')) +
+                            ' · ' + (cycStats.src === 'C' ? tr('5s 采样') : tr('60s 采样')))
                     ]),
                     h('button', {
                         'data-pwr-toggle': 'true',
                         onClick: function () { setPwrOpen(!pwrOpen); },
                         className: 'shrink-0 text-[9px] font-bold text-brand-600 dark:text-brand-400 px-2 py-1 rounded-md ' +
                             'bg-brand-50 dark:bg-brand-500/10 active:opacity-60'
-                    }, pwrOpen ? '收起 ▲' : '展开 ›')
+                    }, pwrOpen ? tr('收起 ▲') : tr('展开 ›'))
                 ]),
                 (function () {
                     /* 说明：四行口径（v1.34.0 用户指定）：整机亮屏 → 整机息屏 → 触摸亮屏 → 静止亮屏。
@@ -2075,13 +2076,13 @@
                     };
                     if (!pwrOpen) {
                         return h('div', { className: 'space-y-2', 'data-pwr-collapsed': 'true' },
-                            row('on', '整机亮屏', 'bg-teal-400'));
+                            row('on', tr('整机亮屏'), 'bg-teal-400'));
                     }
                     var pw3 = [
-                        ['on', '整机亮屏', 'bg-teal-400'],
-                        ['off', '整机息屏', 'bg-violet-400'],
-                        ['touch', '触摸亮屏', 'bg-brand-500'],
-                        ['idle', '静止亮屏', 'bg-sky-400']
+                        ['on', tr('整机亮屏'), 'bg-teal-400'],
+                        ['off', tr('整机息屏'), 'bg-violet-400'],
+                        ['touch', tr('触摸亮屏'), 'bg-brand-500'],
+                        ['idle', tr('静止亮屏'), 'bg-sky-400']
                     ];
                     return h('div', { className: 'space-y-2', 'data-pwr-expanded': 'true' },
                         pw3.map(function (p) { return row(p[0], p[1], p[2]); }));
@@ -2092,11 +2093,11 @@
                         className: 'w-full flex items-center justify-between gap-2 text-[10px] whitespace-nowrap'
                     }, [
                         h('span', { key: 'l', className: 'flex items-center gap-1.5 min-w-0' }, [
-                            h('span', { key: 'k1', className: 'text-slate-500 dark:text-slate-400 font-medium' }, '整机平均'),
+                            h('span', { key: 'k1', className: 'text-slate-500 dark:text-slate-400 font-medium' }, tr('整机平均')),
                             h('span', { key: 'v1', className: 'font-black text-slate-700 dark:text-slate-200 tabular-nums' },
                                 (cycStats.all.avg > 0) ? fmtW(cycStats.all.avg) : '—'),
                             h('span', { key: 'sep', className: 'text-slate-300 dark:text-slate-600' }, '·'),
-                            h('span', { key: 'k2', className: 'text-slate-500 dark:text-slate-400 font-medium' }, '平均耗电时长'),
+                            h('span', { key: 'k2', className: 'text-slate-500 dark:text-slate-400 font-medium' }, tr('平均耗电时长')),
                             h('span', { key: 'v2', className: 'font-black text-slate-700 dark:text-slate-200 tabular-nums' },
                                 (cycStats.all.ms > 0) ? fmtDur(cycStats.all.ms) : '—')
                         ]),
@@ -2104,58 +2105,58 @@
                             key: 'h',
                             onClick: function () { setDrill(drill === 'pwr' ? null : 'pwr'); },
                             className: 'shrink-0 text-brand-600 dark:text-brand-400 font-bold active:opacity-60'
-                        }, h('span', { key: 'h', className: 'shrink-0' }, drill === 'pwr' ? '收起 ▲' : '看曲线 ›')) : null
+                        }, h('span', { key: 'h', className: 'shrink-0' }, drill === 'pwr' ? tr('收起 ▲') : tr('看曲线 ›'))) : null
                     ]),
                     pwrOpen ? h('div', { key: 'row2', className: 'flex items-center justify-between gap-2' }, [
                         h('span', { key: 'note', className: 'text-[9px] text-slate-400 leading-snug' },
-                            '三档合计 = 平均耗电时长 · 整机亮屏 = 静止+触摸'),
+                            tr('三档合计 = 平均耗电时长 · 整机亮屏 = 静止+触摸')),
                         h('button', {
                             key: 'btn',
                             onClick: function () { setDrill(drill === 'standby' ? null : 'standby'); },
                             className: 'shrink-0 text-[9px] font-bold text-violet-600 dark:text-violet-400 px-2 py-1 rounded-md ' +
                                 'bg-violet-50 dark:bg-violet-500/10 active:opacity-60'
-                        }, drill === 'standby' ? '收起 ▲' : ('息屏明细 ' + offSegs.length + ' 段 ›'))
+                        }, drill === 'standby' ? tr('收起 ▲') : (tr('息屏明细 ') + offSegs.length + tr(' 段 ›')))
                     ]) : null
                 ])
             ]),
             /* 说明：v1.19.0 二级详情面板（评价问题4：能看也能查） */
             drill === 'pwr' ? h('div', { key: 'drp', className: 'rounded-2xl bg-white dark:bg-[#121212] border border-slate-200/60 dark:border-white/5 p-3 shadow-sm' }, [
                 h('div', { className: 'flex items-center justify-between mb-1' }, [
-                    h('span', { className: 'text-[11px] font-black text-slate-700 dark:text-slate-200' }, '分时段功率走势'),
-                    h('span', { className: 'text-[9px] text-slate-400' }, '按档位分段 · 两条均值线')
+                    h('span', { className: 'text-[11px] font-black text-slate-700 dark:text-slate-200' }, tr('分时段功率走势')),
+                    h('span', { className: 'text-[9px] text-slate-400' }, tr('按档位分段 · 两条均值线'))
                 ]),
                 pwrSeries.length >= 2
                     ? powerChart
-                    : h('div', { className: 'text-[10px] text-slate-400 py-4 text-center' }, '功率样本采集中…'),
+                    : h('div', { className: 'text-[10px] text-slate-400 py-4 text-center' }, tr('功率样本采集中…')),
                 h(NetworkLegend, {}),
                 /* 说明：v1.0.1：颜色=档位、虚线=均值，两类分开列；线样与图里一致。 */
                 h('div', { key: 'legend', className: 'flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1 text-[9px] font-medium text-slate-500 dark:text-slate-400' }, [
-                    h(LegendGroup, { key: 'g1', title: '档位', children: [
-                        h(LegendItem, { key: 'touch', color: PWR_KIND_COLOR.touch, label: '触摸' }),
-                        h(LegendItem, { key: 'idle', color: PWR_KIND_COLOR.idle, label: '静止' }),
-                        h(LegendItem, { key: 'off', color: PWR_KIND_COLOR.off, label: '整机息屏' }),
-                        h(LegendItem, { key: 'chg', color: '#94a3b8', opacity: 0.5, label: '充电' })
+                    h(LegendGroup, { key: 'g1', title: tr('档位'), children: [
+                        h(LegendItem, { key: 'touch', color: PWR_KIND_COLOR.touch, label: tr('触摸') }),
+                        h(LegendItem, { key: 'idle', color: PWR_KIND_COLOR.idle, label: tr('静止') }),
+                        h(LegendItem, { key: 'off', color: PWR_KIND_COLOR.off, label: tr('整机息屏') }),
+                        h(LegendItem, { key: 'chg', color: '#94a3b8', opacity: 0.5, label: tr('充电') })
                     ]}),
-                    h(LegendGroup, { key: 'g2', title: '虚线·均值', children: [
-                        h(LegendItem, { key: 'avg', color: '#f59e0b', dash: '4 3', width: 1, label: '整机' }),
-                        h(LegendItem, { key: 'avgon', color: '#14b8a6', dash: '2 3', width: 1, label: '整机亮屏' })
+                    h(LegendGroup, { key: 'g2', title: tr('虚线·均值'), children: [
+                        h(LegendItem, { key: 'avg', color: '#f59e0b', dash: '4 3', width: 1, label: tr('整机') }),
+                        h(LegendItem, { key: 'avgon', color: '#14b8a6', dash: '2 3', width: 1, label: tr('整机亮屏') })
                     ]})
                 ]),
                 /* 说明：v1.26.0：两条均值线的数值从图内移出，单独一行放在颜色图例下面（同 9px 字号）。
  * 图里只留虚线本身——320 宽的图里两个数值标签会压住折线，右对齐后还紧贴 y 轴刻度。
  */
                 h('div', { key: 'avgline', className: 'mt-0.5 text-[9px] text-slate-400 tabular-nums' },
-                    '均值：整机 ' + (cycStats.all.avg > 0 ? fmtW(cycStats.all.avg) : '—') +
-                    ' · 整机亮屏 ' + (cycStats.on.avg > 0 ? fmtW(cycStats.on.avg) : '—'))
+                    tr('均值：整机 ') + (cycStats.all.avg > 0 ? fmtW(cycStats.all.avg) : '—') +
+                    tr(' · 整机亮屏 ') + (cycStats.on.avg > 0 ? fmtW(cycStats.on.avg) : '—'))
             ]) : null,
             drill === 'standby' ? h('div', { key: 'drs', className: 'rounded-2xl bg-white dark:bg-[#121212] border border-slate-200/60 dark:border-white/5 p-3 shadow-sm' }, [
                 h('div', { className: 'flex items-center justify-between mb-2' }, [
-                    h('span', { className: 'text-[11px] font-black text-slate-700 dark:text-slate-200' }, '息屏时段明细'),
-                    h('span', { className: 'text-[9px] text-slate-400' }, offSegs.length + ' 段 · 耗电合计 ' +
+                    h('span', { className: 'text-[11px] font-black text-slate-700 dark:text-slate-200' }, tr('息屏时段明细')),
+                    h('span', { className: 'text-[9px] text-slate-400' }, offSegs.length + tr(' 段 · 耗电合计 ') +
                         offSegs.reduce(function (a, s) { return a + s.capDrop; }, 0) + '%')
                 ]),
                 offSegs.length === 0
-                    ? h('div', { className: 'text-[10px] text-slate-400 py-3 text-center' }, '暂无完整息屏段（需亮息屏切换产生分段）')
+                    ? h('div', { className: 'text-[10px] text-slate-400 py-3 text-center' }, tr('暂无完整息屏段（需亮息屏切换产生分段）'))
                     : h('div', { className: 'space-y-1.5 max-h-44 overflow-y-auto pr-1' },
                         offSegs.slice().reverse().slice(0, 20).map(function (s, i) {
                             return h('div', { key: i, className: 'flex items-center gap-2 text-[10px] rounded-lg bg-slate-50 dark:bg-white/5 px-2 py-1.5' }, [
@@ -2180,19 +2181,19 @@
                     h('div', { className: 'flex items-center gap-1.5 min-w-0' }, [
                         h('span', { className: 'p-1 rounded-md shrink-0 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' },
                             h(Icon, { name: 'compare', className: 'w-3 h-3' })),
-                        h('span', { className: 'text-[10px] text-slate-400 font-bold whitespace-nowrap' }, '理论续航'),
+                        h('span', { className: 'text-[10px] text-slate-400 font-bold whitespace-nowrap' }, tr('理论续航')),
                         etaModel.ok ? h('span', { className: 'text-[9px] text-slate-400 whitespace-nowrap' },
-                            '剩 ' + Math.round(etaModel.capPct) + '%') : null
+                            tr('剩 ') + Math.round(etaModel.capPct) + '%') : null
                     ]),
                     h('div', { className: 'flex items-center gap-1.5 shrink-0' }, [
                         h('span', { className: 'text-[9px] text-slate-400 whitespace-nowrap' },
-                            etaModel.ok ? '最短 ~ 最长' : ''),
+                            etaModel.ok ? tr('最短 ~ 最长') : ''),
                         h('button', {
                             'data-eta-toggle': 'true',
                             onClick: function () { setEtaOpen(!etaOpen); },
                             className: 'text-[9px] font-bold text-emerald-600 dark:text-emerald-400 px-2 py-1 rounded-md ' +
                                 'bg-emerald-50 dark:bg-emerald-500/10 active:opacity-60'
-                        }, etaOpen ? '收起 ▲' : '展开 ›')
+                        }, etaOpen ? tr('收起 ▲') : tr('展开 ›'))
                     ])
                 ]),
                 etaModel.ok ? h('div', { className: 'space-y-2' }, (function () {
@@ -2224,10 +2225,10 @@
                         ]);
                     });
                 })()) : h('div', { className: 'text-[10px] text-slate-400 py-3 text-center leading-relaxed' },
-                    '暂无预测：需要有放电采样与电量记录'),
+                    tr('暂无预测：需要有放电采样与电量记录')),
                 etaModel.ok && etaOpen ? h('div', { className: 'text-[9px] text-slate-400 mt-2 leading-snug break-words' },
-                    '区间 = 该档功率 25%~75% 分位（最省电/最费电的四分之一时段）；能量' +
-                    (etaModel.src === 'cal' ? '按本周期实测校准 ' : '按标称容量折算 ') +
+                    tr('区间 = 该档功率 25%~75% 分位（最省电/最费电的四分之一时段）；能量') +
+                    (etaModel.src === 'cal' ? tr('按本周期实测校准 ') : tr('按标称容量折算 ')) +
                     Math.round(etaModel.mWhPerPct) + ' mWh/%') : null
             ]),
             /* 说明：v1.32.0 充电统计（放电侧之外的第二个方向；v1.35.0 移到理论续航下面并默认精简）
@@ -2251,54 +2252,54 @@
                 var sessState = '';
                 if (sess) {
                     var tailKind = ptChgKind(hist[sess.e]);
-                    sessState = sess.ongoing ? (tailKind === 'chg' ? '正在充电' : '插电中') : '最近一次';
+                    sessState = sess.ongoing ? (tailKind === 'chg' ? tr('正在充电') : tr('插电中')) : tr('最近一次');
                 }
                 var head = h('div', { className: 'flex items-center justify-between gap-2 mb-2' }, [
                     h('div', { className: 'flex items-center gap-1.5 min-w-0' }, [
                         h('span', { className: 'p-1 rounded-md shrink-0 bg-teal-50 dark:bg-teal-500/10 text-teal-600 dark:text-teal-400' },
                             h(Icon, { name: 'zap', className: 'w-3 h-3' })),
-                        h('span', { className: 'text-[10px] text-slate-400 font-bold whitespace-nowrap' }, '充电统计')
+                        h('span', { className: 'text-[10px] text-slate-400 font-bold whitespace-nowrap' }, tr('充电统计'))
                     ]),
                     h('div', { className: 'flex items-center gap-1.5 shrink-0' }, [
                         h('span', { className: 'text-[9px] text-slate-400 whitespace-nowrap tabular-nums' },
                             sess ? (sessState + ' · ' + fmtClock(sess.t0) + '~' + fmtClock(sess.t1))
-                                : '60 秒/点'),
+                                : tr('60 秒/点')),
                         sess ? h('button', {
                             key: 'st',
                             'data-chg-stats-toggle': 'true',
                             onClick: function () { setChgStatsOpen(!chgStatsOpen); },
                             className: 'text-[9px] font-bold text-teal-600 dark:text-teal-400 px-2 py-1 rounded-md ' +
                                 'bg-teal-50 dark:bg-teal-500/10 active:opacity-60'
-                        }, chgStatsOpen ? '收起 ▲' : '展开 ›') : null
+                        }, chgStatsOpen ? tr('收起 ▲') : tr('展开 ›')) : null
                     ])
                 ]);
                 if (!sess) {
                     return h('div', { key: 'chg', 'data-chg-card': 'true', className: 'rounded-2xl bg-white dark:bg-[#121212] border border-slate-200/60 dark:border-white/5 p-3 shadow-sm' }, [
                         head,
                         h('div', { className: 'text-[10px] text-slate-400 py-3 text-center leading-relaxed' },
-                            loading ? '加载中…'
-                                : '暂无充电记录：插上充电器并真正充入电量后自动统计（只插着电不充电不计）')
+                            loading ? tr('加载中…')
+                                : tr('暂无充电记录：插上充电器并真正充入电量后自动统计（只插着电不充电不计）'))
                     ]);
                 }
                 /* 说明：六行：v1.35.0 按用户要求把「充入电量」「充电时长」排到最前；
  * 默认收起时只渲染这两行，展开后按同一顺序显示全部。
  */
                 var rows = [
-                    { k: 'cap', label: '充入电量', value: (sess.capGain > 0 ? '+' + sess.capGain + '%' : '—'),
-                        sub: mAh > 0 ? ('≈ ' + Math.round(mAh) + ' mAh · 按标称容量折算')
-                            : '无 charge_full 读数，只给百分比' },
-                    { k: 'dur', label: '充电时长', value: fmtDur(sess.chgMs),
+                    { k: 'cap', label: tr('充入电量'), value: (sess.capGain > 0 ? '+' + sess.capGain + '%' : '—'),
+                        sub: mAh > 0 ? ('≈ ' + Math.round(mAh) + tr(' mAh · 按标称容量折算'))
+                            : tr('无 charge_full 读数，只给百分比') },
+                    { k: 'dur', label: tr('充电时长'), value: fmtDur(sess.chgMs),
                         /* 说明：v1.0.12：充电时长里再拆出「亮屏充 / 息屏充」；
                          * 两者之和 = 总充电时长（屏幕状态未知的采样不计入任一侧）。 */
                         sub: (sess.chgMsOn > 0 || sess.chgMsOff > 0)
-                            ? ('亮屏充 ' + fmtDur(sess.chgMsOn) + ' · 息屏充 ' + fmtDur(sess.chgMsOff))
+                            ? (tr('亮屏充 ') + fmtDur(sess.chgMsOn) + tr(' · 息屏充 ') + fmtDur(sess.chgMsOff))
                             : (sess.wallMs > sess.chgMs + 60000
-                                ? ('插电共 ' + fmtDur(sess.wallMs) + '，其余未充入') : '与插电时长基本一致') },
-                    { k: 'pwavg', label: '平均充电功率', value: sess.pwAvg > 0 ? fmtW(sess.pwAvg) : '—', sub: '只计真正充入的时段' },
-                    { k: 'pwpeak', label: '峰值充电功率', value: sess.pwPeak > 0 ? fmtW(sess.pwPeak) : '—', sub: '60 秒采样点的最高值' },
-                    { k: 'bt', label: '电池温度', value: (sess.btLo > 0 && sess.btHi > 0)
-                        ? (sess.btLo.toFixed(1) + '° → ' + sess.btHi.toFixed(1) + '°') : '—', sub: '这段充电的起温与峰值' },
-                    { k: 'energy', label: '充电能量', value: fmtWh(sess.eWh), sub: '功率 × 时长积分，非电池化学能量' }
+                                ? (tr('插电共 ') + fmtDur(sess.wallMs) + tr('，其余未充入')) : tr('与插电时长基本一致')) },
+                    { k: 'pwavg', label: tr('平均充电功率'), value: sess.pwAvg > 0 ? fmtW(sess.pwAvg) : '—', sub: tr('只计真正充入的时段') },
+                    { k: 'pwpeak', label: tr('峰值充电功率'), value: sess.pwPeak > 0 ? fmtW(sess.pwPeak) : '—', sub: tr('60 秒采样点的最高值') },
+                    { k: 'bt', label: tr('电池温度'), value: (sess.btLo > 0 && sess.btHi > 0)
+                        ? (sess.btLo.toFixed(1) + '° → ' + sess.btHi.toFixed(1) + '°') : '—', sub: tr('这段充电的起温与峰值') },
+                    { k: 'energy', label: tr('充电能量'), value: fmtWh(sess.eWh), sub: tr('功率 × 时长积分，非电池化学能量') }
                 ];
                 /* 说明：放电侧能量：与平均功耗同一条 hist、同一个跨度口径（充电与插电期跳过） */
                 var disE = 0, qi;
@@ -2328,10 +2329,10 @@
                     chgStatsOpen ? h('div', { className: 'mt-2 pt-2 border-t border-slate-100 dark:border-white/5 space-y-1.5', 'data-chg-compare': 'true' }, [
                         h('div', { key: 'cmp', className: 'flex items-center justify-between gap-2 text-[10px] whitespace-nowrap tabular-nums' }, [
                             h('span', { key: 'c', className: 'text-teal-600 dark:text-teal-400 font-bold' },
-                                '充 ' + (sess.pwAvg > 0 ? fmtW(sess.pwAvg) : '—') + ' · ' + fmtWh(sess.eWh)),
-                            h('span', { key: 'm', className: 'text-[9px] text-slate-300 dark:text-slate-600 shrink-0' }, '对照'),
+                                tr('充 ') + (sess.pwAvg > 0 ? fmtW(sess.pwAvg) : '—') + ' · ' + fmtWh(sess.eWh)),
+                            h('span', { key: 'm', className: 'text-[9px] text-slate-300 dark:text-slate-600 shrink-0' }, tr('对照')),
                             h('span', { key: 'd', className: 'text-orange-600 dark:text-orange-400 font-bold' },
-                                '放 ' + (cycStats.all.avg > 0 ? fmtW(cycStats.all.avg) : '—') + ' · ' + fmtWh(disE))
+                                tr('放 ') + (cycStats.all.avg > 0 ? fmtW(cycStats.all.avg) : '—') + ' · ' + fmtWh(disE))
                         ])
                     ]) : null,
                     h('div', { className: 'mt-2 pt-2 border-t border-slate-100 dark:border-white/5' }, [
@@ -2342,9 +2343,9 @@
                             className: 'w-full flex items-center justify-between gap-2 text-[10px] whitespace-nowrap active:opacity-60'
                         }, [
                             h('span', { key: 'l', className: 'text-[9px] text-slate-400' },
-                                '曲线：功率 × 时间 · ' + sess.pts.length + ' 点'),
+                                tr('曲线：功率 × 时间 · ') + sess.pts.length + tr(' 点')),
                             h('span', { key: 'h', className: 'shrink-0 text-teal-600 dark:text-teal-400 font-bold' },
-                                chgOpen ? '收起 ▲' : '充电功率曲线 ›')
+                                chgOpen ? tr('收起 ▲') : tr('充电功率曲线 ›'))
                         ])
                     ])
                 ]);
@@ -2366,16 +2367,16 @@
  * v1.23.3 改时间口径 + 五档续航）
  */
             h('details', { className: 'text-[10px] text-slate-400 leading-relaxed -mt-2' }, [
-                h('summary', { className: 'cursor-pointer select-none' }, 'ⓘ 各指标口径说明'),
+                h('summary', { className: 'cursor-pointer select-none' }, tr('ⓘ 各指标口径说明')),
                 h('div', { className: 'mt-1 space-y-1' }, [
-                    h('div', {}, '平均功耗：把选中周期内的采样按「触摸亮屏 / 静止亮屏 / 整机息屏」分档求功率均值；整机亮屏 = 静止 + 触摸（时长相加、功率按时长加权），整机平均 = 三档按时长加权。功率优先用守护的 5s 采样（当前周期），历史周期按 60s 采样点现算。时长按每针到下一针的真实间隔累计，充电与守护停机时段不计，所以三档时长合计就是「平均耗电时长」，与理论续航同源。'),
-                    h('div', {}, '平均耗电时长：选中周期内所有未插电放电时段（整机亮屏 + 整机息屏）的墙钟之和 = 三档时长合计。充满后仍插着充电器、充电中与守护停机时段均不计入（v1.23.3 改口径，v1.27.0 排除插电未充）。'),
-                    h('div', {}, '理论续航：剩余电量 × 每 1% 能量 ÷ 该档平均功率。每 1% 能量按选中周期实测校准（周期放电能量 ÷ 周期掉电%），掉电不足 5% 时退回「标称容量 × 3.85V」折算，卡内会写明用的是哪种。区间取该档功率的时间加权 25%~75% 分位——最省电的四分之一时段撑得最久（区间右端），最费电的四分之一撑得最短（左端）。五档依次为整机平均 / 整机亮屏 / 静止亮屏 / 触摸亮屏 / 整机息屏。'),
-                    h('div', {}, '息屏明细：选中周期内每一段连续息屏（且未插电放电）的起止时间、时长、掉电百分比与平均功率，随周期切换一起变化。息屏时充电或插着充电器的时段不计入。'),
-                    h('div', {}, '电量曲线：绿色=放电、灰色=充电、浅灰=已满/插电未充；浅紫底纹=息屏时段；下方网络色带标出 WLAN、纯流量、无网络，灰浅色为未记录或采样缺口，紫色为其他网络。网络按默认连接识别，约一分钟采样，边界为估计；无网络不等同于公网连通性检测。两个维度分开画，所以「息屏 + 充电/插电」会显示为灰线压在底纹上，长按曲线看浮窗里的状态行确认。'),
-                    h('div', {}, '应用耗电排行：统计窗口固定为「选中放电周期」，与平均功耗/理论续航同一个窗口。原「统计范围（拔电后/插电后/充满后）」已删除——那两个充电锚点会把充电与插电时段算进窗口，而充电时功率是充进电池的正数，统计「耗电」不成立（v1.26.0 改）。场景四档（全部/亮屏/触摸/息屏）在窗口内再分桶；右上角时钟图标切换「按时间 / 按功耗」排序，橙=按时间（默认开启），灰=按功耗（按平均功率降序，功耗最高的排最前）（v1.26.1 改默认值，v1.26.2 改按功耗口径）。'),
-                    h('div', {}, '充电及插电未充（已充满仍插着充电器）期间均不计入任何功耗、待机与时长统计，避免外部供电与充电发热污染放电画像。'),
-                    h('div', {}, '充电统计：从 hist 切出「连续插电且真的向电池充入」的区间作为一次充电（最近一次，与选中放电周期无关——一次充电正好横跨两个放电周期之间）。充入电量按电量增长算百分比，mAh 由标称容量折算；充电功率与能量只取「充电中」的采样点（已充满/插电未充不算充电，功率只维持电量）；能量是功率×时长积分，不是电池化学能量。峰值功率受 60 秒采样粒度限制，真实瞬时峰值可能更高。C 侧 dump 另有「自上次重置的累计」充电电量/平均功率/累计时长，与这里的单次口径不同源，故不在卡片上并列。v1.35.0 起充电统计默认只展示充入电量与充电时长，展开后显示其余统计与充放对照；充电曲线另叠加充电百分比线（右轴 0~100%）。')
+                    h('div', {}, tr('平均功耗：把选中周期内的采样按「触摸亮屏 / 静止亮屏 / 整机息屏」分档求功率均值；整机亮屏 = 静止 + 触摸（时长相加、功率按时长加权），整机平均 = 三档按时长加权。功率优先用守护的 5s 采样（当前周期），历史周期按 60s 采样点现算。时长按每针到下一针的真实间隔累计，充电与守护停机时段不计，所以三档时长合计就是「平均耗电时长」，与理论续航同源。')),
+                    h('div', {}, tr('平均耗电时长：选中周期内所有未插电放电时段（整机亮屏 + 整机息屏）的墙钟之和 = 三档时长合计。充满后仍插着充电器、充电中与守护停机时段均不计入（v1.23.3 改口径，v1.27.0 排除插电未充）。')),
+                    h('div', {}, tr('理论续航：剩余电量 × 每 1% 能量 ÷ 该档平均功率。每 1% 能量按选中周期实测校准（周期放电能量 ÷ 周期掉电%），掉电不足 5% 时退回「标称容量 × 3.85V」折算，卡内会写明用的是哪种。区间取该档功率的时间加权 25%~75% 分位——最省电的四分之一时段撑得最久（区间右端），最费电的四分之一撑得最短（左端）。五档依次为整机平均 / 整机亮屏 / 静止亮屏 / 触摸亮屏 / 整机息屏。')),
+                    h('div', {}, tr('息屏明细：选中周期内每一段连续息屏（且未插电放电）的起止时间、时长、掉电百分比与平均功率，随周期切换一起变化。息屏时充电或插着充电器的时段不计入。')),
+                    h('div', {}, tr('电量曲线：绿色=放电、灰色=充电、浅灰=已满/插电未充；浅紫底纹=息屏时段；下方网络色带标出 WLAN、纯流量、无网络，灰浅色为未记录或采样缺口，紫色为其他网络。网络按默认连接识别，约一分钟采样，边界为估计；无网络不等同于公网连通性检测。两个维度分开画，所以「息屏 + 充电/插电」会显示为灰线压在底纹上，长按曲线看浮窗里的状态行确认。')),
+                    h('div', {}, tr('应用耗电排行：统计窗口固定为「选中放电周期」，与平均功耗/理论续航同一个窗口。原「统计范围（拔电后/插电后/充满后）」已删除——那两个充电锚点会把充电与插电时段算进窗口，而充电时功率是充进电池的正数，统计「耗电」不成立（v1.26.0 改）。场景四档（全部/亮屏/触摸/息屏）在窗口内再分桶；右上角时钟图标切换「按时间 / 按功耗」排序，橙=按时间（默认开启），灰=按功耗（按平均功率降序，功耗最高的排最前）（v1.26.1 改默认值，v1.26.2 改按功耗口径）。')),
+                    h('div', {}, tr('充电及插电未充（已充满仍插着充电器）期间均不计入任何功耗、待机与时长统计，避免外部供电与充电发热污染放电画像。')),
+                    h('div', {}, tr('充电统计：从 hist 切出「连续插电且真的向电池充入」的区间作为一次充电（最近一次，与选中放电周期无关——一次充电正好横跨两个放电周期之间）。充入电量按电量增长算百分比，mAh 由标称容量折算；充电功率与能量只取「充电中」的采样点（已充满/插电未充不算充电，功率只维持电量）；能量是功率×时长积分，不是电池化学能量。峰值功率受 60 秒采样粒度限制，真实瞬时峰值可能更高。C 侧 dump 另有「自上次重置的累计」充电电量/平均功率/累计时长，与这里的单次口径不同源，故不在卡片上并列。v1.35.0 起充电统计默认只展示充入电量与充电时长，展开后显示其余统计与充放对照；充电曲线另叠加充电百分比线（右轴 0~100%）。'))
                 ])
             ]),
 
@@ -2393,11 +2394,11 @@
                     h('div', { className: 'flex items-center gap-2' }, [
                         h('div', { className: 'p-2 rounded-xl bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-400 shrink-0' },
                             h(Icon, { name: 'grid', className: 'w-4 h-4' })),
-                        h('h3', { className: 'font-bold text-[15px] whitespace-nowrap' }, '应用耗电排行'),
+                        h('h3', { className: 'font-bold text-[15px] whitespace-nowrap' }, tr('应用耗电排行')),
                         h('span', { className: 'text-[10px] text-slate-400 font-medium ml-auto shrink-0 whitespace-nowrap' },
-                            appScr === 'all' ? '亮屏+息屏'
-                                : (appScr === 'on' ? '仅亮屏'
-                                    : (appScr === 'touch' ? '触摸时段' : '仅息屏'))),
+                            appScr === 'all' ? tr('亮屏+息屏')
+                                : (appScr === 'on' ? tr('仅亮屏')
+                                    : (appScr === 'touch' ? tr('触摸时段') : tr('仅息屏')))),
                         /* 说明：图标本身即开关：亮（橙）= 按时间（默认），灰 = 按功耗（时钟关闭）。
  * title 同时说明「当前是什么」和「点一下变什么」，不只写动作。
  */
@@ -2405,8 +2406,8 @@
                             key: 'sort',
                             type: 'button',
                             onClick: function () { setSortBy(sortBy === 'time' ? 'power' : 'time'); },
-                            title: sortBy === 'time' ? '按时间排序 · 点按关闭时钟，改按功耗' : '按功耗排序（功耗最高在前） · 点按开启时钟，改按时间',
-                            'aria-label': sortBy === 'time' ? '按时间排序（默认开启）' : '按功耗排序（时钟已关闭）',
+                            title: sortBy === 'time' ? tr('按时间排序 · 点按关闭时钟，改按功耗') : tr('按功耗排序（功耗最高在前） · 点按开启时钟，改按时间'),
+                            'aria-label': sortBy === 'time' ? tr('按时间排序（默认开启）') : tr('按功耗排序（时钟已关闭）'),
                             className: 'shrink-0 p-1 rounded-lg border transition-colors active:opacity-60 ' +
                                 (sortBy === 'time'
                                     ? 'bg-orange-500 border-orange-500 text-white shadow-sm'
@@ -2415,10 +2416,10 @@
                     ]),
                     /* 说明：场景切换：全部 / 亮屏 / 触摸 / 息屏（v1.22.0 四档） */
                     h('div', { className: 'flex gap-1.5 mt-2' }, [
-                        ['all', '全部'],
-                        ['on', '亮屏'],
-                        ['touch', '触摸'],
-                        ['off', '息屏']
+                        ['all', tr('全部')],
+                        ['on', tr('亮屏')],
+                        ['touch', tr('触摸')],
+                        ['off', tr('息屏')]
                     ].map(function (o) {
                         var on = appScr === o[0];
                         return h('button', {
@@ -2431,16 +2432,16 @@
                     })),
                     /* 说明：v1.26.0：统计范围按钮组删除——窗口不再可选，这里只说明窗口是哪个。 */
                     h('div', { className: 'text-[10px] text-slate-400 mt-1.5 leading-snug' },
-                        '统计窗口：' + (cycleSel < 0 ? '本次放电' : '选中历史周期') + ' · 仅放电期（充电/插电不计）')
+                        tr('统计窗口：') + (cycleSel < 0 ? tr('本次放电') : tr('选中历史周期')) + tr(' · 仅放电期（充电/插电不计）'))
                 ]),
                 scList.length === 0
                     ? h('div', { className: 'text-[11px] text-slate-400 py-6 text-center' },
-                        loading ? '加载中…'
+                        loading ? tr('加载中…')
                             : (appScr === 'touch'
-                                ? '暂无触摸数据：需 v1.22.0 起的守护采样（旧数据无触摸标记）'
-                                : (appScr === 'on' ? '暂无亮屏数据：守护采样后自动生成'
-                                    : (appScr === 'off' ? '暂无息屏数据：需有息屏时段的前台记录'
-                                        : '暂无数据：守护采样后自动生成'))))
+                                ? tr('暂无触摸数据：需 v1.22.0 起的守护采样（旧数据无触摸标记）')
+                                : (appScr === 'on' ? tr('暂无亮屏数据：守护采样后自动生成')
+                                    : (appScr === 'off' ? tr('暂无息屏数据：需有息屏时段的前台记录')
+                                        : tr('暂无数据：守护采样后自动生成')))))
                     : h('div', { className: 'space-y-2' }, scVisible.map(function (a) {
                         var dispName = NameResolver.cache[a.pkg] || NameResolver.formatFallback(a.pkg);
                         var pwTxt = (a.pwn > 0 && a.pw > 0) ? fmtW(a.pw) : '—';
@@ -2506,8 +2507,8 @@
                                     h('div', { className: 'flex items-center justify-between gap-2 mt-0.5 min-w-0' }, [
                                         h('div', { className: 'flex items-center gap-2 min-w-0 text-[10px] font-bold whitespace-nowrap' }, [
                                             h('span', { key: 'pw', className: 'text-slate-600 dark:text-slate-300 tabular-nums' }, pwTxt),
-                                            h('span', { key: 'av', className: aCls + ' tabular-nums' }, '均 ' + avgTxt),
-                                            h('span', { key: 'pk', className: tCls + ' tabular-nums' }, '峰 ' + tTxt)
+                                            h('span', { key: 'av', className: aCls + ' tabular-nums' }, tr('均 ') + avgTxt),
+                                            h('span', { key: 'pk', className: tCls + ' tabular-nums' }, tr('峰 ') + tTxt)
                                         ]),
                                         h('span', { className: 'shrink-0 text-[10px] font-bold text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap' },
                                             fmtDur(a.ms || 0))
@@ -2520,7 +2521,7 @@
                             key: 'app-more',
                             onClick: function () { setAppLimit(function (n) { return n + 20; }); },
                             className: 'w-full mt-2 py-2 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400'
-                        }, '显示更多（已 ' + Math.min(appLimit, scList.length) + ' / ' + scList.length + '）')
+                        }, tr('显示更多（已 ') + Math.min(appLimit, scList.length) + ' / ' + scList.length + '）')
                         : null
             ]),
             /* 说明：v1.21.4 需求：周期管理浮层——选择历史周期 + 删除（本地隐藏）。
@@ -2545,9 +2546,9 @@
                     onClick: function (e) { e.stopPropagation(); }
                 }, [
                     h('div', { className: 'px-4 pt-4 pb-2 shrink-0' }, [
-                        h('div', { className: 'text-[14px] font-black text-slate-800 dark:text-white' }, '放电周期'),
+                        h('div', { className: 'text-[14px] font-black text-slate-800 dark:text-white' }, tr('放电周期')),
                         h('div', { className: 'text-[10px] text-slate-400 mt-0.5 leading-snug' },
-                            '点周期切换查看；点右侧删除仅在本页隐藏该周期（可恢复）')
+                            tr('点周期切换查看；点右侧删除仅在本页隐藏该周期（可恢复）'))
                     ]),
                     h('div', { className: 'px-3 pb-1 overflow-y-auto no-scrollbar flex-1' },
                         visCycles.slice().reverse().map(function (c) {
@@ -2579,10 +2580,10 @@
                                         isCur ? h('span', {
                                             key: 'cur',
                                             className: 'shrink-0 px-1.5 py-0.5 rounded-md text-[9px] font-black bg-emerald-500 text-white'
-                                        }, '当前') : null
+                                        }, tr('当前')) : null
                                     ]),
                                     h('div', { className: 'text-[10px] text-slate-400 mt-0.5 truncate' },
-                                        '时长 ' + fmtDur(spanMs) + ' · 掉电 ' + drop.toFixed(1) + '%')
+                                        tr('时长 ') + fmtDur(spanMs) + tr(' · 掉电 ') + drop.toFixed(1) + '%')
                                 ]),
                                 isCur ? null : h('button', {
                                     onClick: function () {
@@ -2591,7 +2592,7 @@
                                     },
                                     className: 'shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 ' +
                                         'bg-slate-100 dark:bg-white/10 active:opacity-60',
-                                    title: '删除该周期'
+                                    title: tr('删除该周期')
                                 }, h(Icon, { name: 'trash-2', className: 'w-4 h-4' }))
                             ]);
                         })),
@@ -2600,12 +2601,12 @@
                             key: 'rst',
                             onClick: function () { saveHidden([]); },
                             className: 'flex-1 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-[12px] font-bold text-amber-700 dark:text-amber-400 active:opacity-60'
-                        }, '恢复已删除 (' + hiddenCount + ')') : null,
+                        }, tr('恢复已删除 (') + hiddenCount + ')') : null,
                         h('button', {
                             key: 'close',
                             onClick: function () { setCycSheet(false); },
                             className: 'flex-1 py-2 rounded-xl bg-slate-100 dark:bg-white/10 text-[12px] font-bold text-slate-600 dark:text-slate-300 active:opacity-60'
-                        }, '关闭')
+                        }, tr('关闭'))
                     ])
                 ])
             ]) : null,
@@ -2645,7 +2646,7 @@
                     h('button', {
                         onClick: function () { setPkgSheet(null); },
                         className: 'w-full mt-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 text-[12px] font-bold text-slate-600 dark:text-slate-300 active:opacity-60'
-                    }, '关闭')
+                    }, tr('关闭'))
                 ])
             ]) : null
         ]);
